@@ -41,7 +41,7 @@ function BrandFlyout({
         {sub.children.map((child, childIdx) => (
           <Link
             key={`${child.slug}-${childIdx}`}
-            href={`/category/${sub.slug}?brand=${child.slug}`}
+            href={child.href || `/category/${sub.slug}?brand=${child.slug}`}
             onClick={onClose}
             className="block px-2.5 py-1.5 rounded-md text-[13px] text-slate-700 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors truncate"
             title={child.name}
@@ -210,6 +210,15 @@ export default function CategoryNav() {
                                     </div>
                                   );
                                 })}
+                                {colIdx === (cat.columns?.length ?? 1) - 1 && (
+                                  <Link
+                                    href={`/category/${cat.slug}`}
+                                    onClick={closeAll}
+                                    className="flex items-center px-3 py-1.5 rounded-md text-[13px] font-semibold text-slate-800 dark:text-slate-100 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                                  >
+                                    Show All {cat.name}
+                                  </Link>
+                                )}
                               </div>
                             ))}
                           </>
@@ -260,6 +269,13 @@ export default function CategoryNav() {
                                   </div>
                                 );
                               })}
+                              <Link
+                                href={`/category/${cat.slug}`}
+                                onClick={closeAll}
+                                className="flex items-center px-3 py-1.5 rounded-md text-[13px] font-semibold text-slate-800 dark:text-slate-100 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                              >
+                                Show All {cat.name}
+                              </Link>
                             </div>
                           </>
                         )}

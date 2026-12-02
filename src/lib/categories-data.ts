@@ -1,6 +1,10 @@
 export interface ChildCategory {
   name: string;
   slug: string;
+  // Where the flyout entry links to. Brand entries link to the parent
+  // subcategory filtered by that brand; other entries link to their own
+  // category page.
+  href?: string;
 }
 
 export interface SubCategory {

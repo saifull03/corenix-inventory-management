@@ -20,29 +20,28 @@ export async function getMenuTree(): Promise<TopCategory[]> {
       `SELECT id, name, slug, parent_id, is_featured FROM categories
        WHERE is_active = 1 ORDER BY order_index ASC, name ASC`
     );
-    const brandRows = await query<any[]>(
-      `SELECT DISTINCT p.category_id, b.name AS brand_name, b.slug AS brand_slug
-       FROM products p JOIN brands b ON b.id = p.brand_id
-       WHERE p.status = 'published'
-       ORDER BY b.name ASC`
-    );
-    const brandsByCat = new Map<number, { name: string; slug: string }[]>();
-    for (const r of brandRows || []) {
-      const list = brandsByCat.get(r.category_id) || [];
-      list.push({ name: r.brand_name, slug: r.brand_slug });
-      brandsByCat.set(r.category_id, list);
-    }
+    const brandRows = await query<any[]>(`SELECT name, slug FROM brands WHERE is_active = 1`);
+    const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const brandByName = new Map<string, string>();
+    for (const b of brandRows || []) brandByName.set(norm(b.name), b.slug);
 
     const tops = (rows || []).filter((c) => !c.parent_id && Number(c.is_featured ?? 1) === 1);
-    // is_featured is not selected above for brevity of the row type; fetch it:
     const tree: TopCategory[] = tops.map((top) => {
       const subs = (rows || [])
         .filter((c) => c.parent_id === top.id)
-        .map((s) => ({
-          name: s.name,
-          slug: s.slug,
-          children: brandsByCat.get(s.id) || [],
-        }));
+        .map((s) => {
+          const children = (rows || [])
+            .filter((c) => c.parent_id === s.id)
+            .map((ch) => {
+              const brandSlug = brandByName.get(norm(ch.name));
+              return {
+                name: ch.name,
+                slug: ch.slug,
+                href: brandSlug ? `/category/${s.slug}?brand=${brandSlug}` : `/category/${ch.slug}`,
+              };
+            });
+          return { name: s.name, slug: s.slug, children };
+        });
       const result: TopCategory = { name: top.name, slug: top.slug, items: subs };
       if (subs.length > 8) {
         const cols = subs.length > 14 ? 3 : 2;

@@ -428,7 +428,7 @@ export default function Navbar() {
                               {sub.children.map((child) => (
                                 <Link
                                   key={child.slug}
-                                  href={`/category/${child.slug}`}
+                                  href={child.href || `/category/${child.slug}`}
                                   onClick={() => setIsMobileMenuOpen(false)}
                                   className="block text-[11px] text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400"
                                 >
