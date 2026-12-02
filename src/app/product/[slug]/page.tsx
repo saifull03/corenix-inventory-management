@@ -6,6 +6,7 @@ import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import ProductCard from '@/components/products/ProductCard';
 import ProductDetailActions from '@/components/products/ProductDetailActions';
+import ProductActionButtons from '@/components/products/ProductActionButtons';
 import { ProductVariantProvider } from '@/components/products/ProductVariantContext';
 import ProductPriceWithOptions from '@/components/products/ProductPriceWithOptions';
 import { getProductOptions } from '@/lib/product-options';
@@ -255,6 +256,7 @@ export default async function ProductDetailPage({ params }: Props) {
               {/* Key Features List */}
               {keyFeatures.length > 0 && (
                 <div className="p-4 bg-[#F3F5F8] dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-2.5">Key Features</h2>
                   <ul className="space-y-1.5 text-sm text-slate-700 dark:text-slate-300">
                     {keyFeatures.slice(0, 5).map((kf, i) => (
                       <li key={i} className="flex items-start gap-2 leading-snug">
@@ -266,33 +268,8 @@ export default async function ProductDetailPage({ params }: Props) {
                 </div>
               )}
 
-              {/* Variant Selectors (Storage, Color, etc.) */}
-              {specs.length > 0 && (
-                <div className="space-y-3">
-                  {Array.from(new Set(specs.map(s => s.custom_label || s.attribute_name))).slice(0, 2).map((attrName) => {
-                    const attrValues = specs.filter(s => (s.custom_label || s.attribute_name) === attrName);
-                    return (
-                      <div key={attrName} className="flex items-center gap-3 flex-wrap">
-                        <span className="text-sm font-semibold text-slate-700 dark:text-slate-300 w-20 flex-shrink-0">{attrName} :</span>
-                        <div className="flex gap-2 flex-wrap">
-                          {attrValues.map((v, vi) => (
-                            <span
-                              key={vi}
-                              className={`px-3 py-1 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
-                                vi === 0
-                                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white'
-                                  : 'bg-white dark:bg-navy-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-slate-500'
-                              }`}
-                            >
-                              {v.attribute_value}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              {/* Action buttons (Wishlist / Cart / Buy / contact) — under Key Features */}
+              <ProductActionButtons product={product} />
 
               {/* Meta Info Grid: Condition, SKU, Booking, Points */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
