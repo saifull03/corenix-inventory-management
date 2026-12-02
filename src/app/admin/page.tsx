@@ -66,17 +66,41 @@ export default async function AdminDashboardPage() {
     ? `SELECT
          COUNT(DISTINCT inv.product_id) as total_products,
          COALESCE(SUM(inv.quantity * p.purchase_cost), 0) as total_inventory_value,
-         COALESCE(SUM(CASE WHEN inv.quantity <= inv.min_stock_level THEN 1 ELSE 0 END), 0) as low_stock_count
        FROM inventory inv
        JOIN products p ON inv.product_id = p.id
        WHERE inv.branch_id = ?`
     : `SELECT
          COUNT(DISTINCT product_id) as total_products,
          COALESCE(SUM(inv.quantity * p.purchase_cost), 0) as total_inventory_value,
-         COALESCE(SUM(CASE WHEN inv.quantity <= inv.min_stock_level THEN 1 ELSE 0 END), 0) as low_stock_count
        FROM inventory inv
        JOIN products p ON inv.product_id = p.id`;
   const inventoryStats = await query<any[]>(inventorySql, salesParams);
+
+  // Low-stock count with the same rules as the notification center:
+  // per product (not per inventory row), against the product's own
+  // min_stock_level, counting only actionable items — running low, or at
+  // zero with stock/sales history or an 'In Stock' flag. Never-stocked
+  // catalogue items are not counted.
+  const lowStockScope = managerBranchId
+    ? `AND inv.branch_id = ${Number(managerBranchId)}`
+    : `AND inv.branch_id IN (1, 2, 3)`;
+  const lowStockRows = await query<any[]>(`
+    SELECT COUNT(*) as low_stock_count FROM (
+      SELECT p.id
+      FROM inventory inv
+      JOIN products p ON inv.product_id = p.id
+      WHERE p.status = 'published' ${lowStockScope}
+      GROUP BY p.id, p.stock_status
+      HAVING (SUM(inv.quantity - COALESCE(inv.reserved_qty, 0)) > 0
+              AND SUM(inv.quantity - COALESCE(inv.reserved_qty, 0)) <= MAX(COALESCE(inv.min_stock_level, 5)))
+          OR (SUM(inv.quantity - COALESCE(inv.reserved_qty, 0)) <= 0
+              AND (p.stock_status = 'In Stock'
+                   OR EXISTS (SELECT 1 FROM order_items oi WHERE oi.product_id = p.id)
+                   OR EXISTS (SELECT 1 FROM inventory_transactions it WHERE it.product_id = p.id)))
+    ) t`);
+  if (inventoryStats[0]) {
+    inventoryStats[0].low_stock_count = lowStockRows[0]?.low_stock_count || 0;
+  }
 
   // 3. Fetch RMA cases stats & total RMA cost
   const rmaStats = await query<any[]>(

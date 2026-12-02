@@ -149,7 +149,7 @@ export default function NotificationDropdown({ activeBranch = 'all' }: Notificat
             ? 'bg-sky-100 dark:bg-slate-700 text-sky-700 dark:text-cyan-300 border-sky-300 dark:border-cyan-700'
             : 'bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-white border-slate-200 dark:border-slate-700/80'
         }`}
-        title="Notifications: New Orders & Stock Alerts (Safe Stock 10)"
+        title="Notifications: New Orders & Stock Alerts"
         aria-label="View notifications"
       >
         <Bell className="w-4 h-4" />
@@ -176,7 +176,7 @@ export default function NotificationDropdown({ activeBranch = 'all' }: Notificat
                   Notification Center
                 </h3>
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                  Safe Stock Limit: 10 Units
+                  Alerts use each product's minimum stock level
                 </span>
               </div>
             </div>
@@ -248,7 +248,7 @@ export default function NotificationDropdown({ activeBranch = 'all' }: Notificat
               }`}
             >
               <AlertTriangle className="w-3 h-3 text-amber-300" />
-              <span>Low Stock (≤10)</span>
+              <span>Low Stock</span>
               {unreadStockCount > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[9px]">
                   {unreadStockCount}
@@ -329,7 +329,7 @@ export default function NotificationDropdown({ activeBranch = 'all' }: Notificat
                           {isOutOfStock
                             ? '0 STOCK'
                             : isLowStock
-                            ? `STOCK ≤ 10`
+                            ? 'LOW STOCK'
                             : 'NEW ORDER'}
                         </span>
                         <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">

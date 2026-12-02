@@ -3,7 +3,11 @@ import { query } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
-const SAFE_STOCK_THRESHOLD = 10;
+const DEFAULT_MIN_STOCK = 5;
+// Sales branches whose stock counts toward product availability.
+// Branch 4 (CORENIX RMA & Service Hub) is a service hub, not a sales
+// branch, so it is excluded unless explicitly requested.
+const SALES_BRANCH_IDS = [1, 2, 3];
 
 export async function GET(req: NextRequest) {
   try {
@@ -41,39 +45,58 @@ export async function GET(req: NextRequest) {
 
     const rawOrders = await query<any[]>(orderSql, orderParams);
 
-    // 2. Fetch Low Stock & Out of Stock items (Quantity <= 10)
-    let stockSql = `
-      SELECT inv.id as inventory_id, inv.quantity, inv.reserved_qty, inv.min_stock_level,
-             (inv.quantity - COALESCE(inv.reserved_qty, 0)) as available_qty,
-             p.id as product_id, p.name as product_name, p.sku,
+    // 2. Fetch Low Stock & Out of Stock products — ONE alert per product,
+    // aggregated across the sales branches.
+    //
+    // The old logic alerted on every inventory ROW at or below a flat
+    // threshold of 10. Every product has a row in every branch (including
+    // the RMA service hub), so a product that was never stocked produced
+    // four duplicate "Out of Stock" alarms, and normally-stocked items
+    // (5-10 units) were permanently flagged. The rules now are:
+    //  - Low stock: total available > 0 and <= the product's own
+    //    min_stock_level.
+    //  - Out of stock: total available = 0 AND the product has stock or
+    //    sales history (it was stocked/sold before), or it is still
+    //    marked 'In Stock'. Never-stocked catalogue items do not alert;
+    //    they are unstocked listings, not stock-outs.
+    //  - Published products only.
+    let branchIds = SALES_BRANCH_IDS;
+    if (branch && branch !== 'all') {
+      if (branch === 'shop1') branchIds = [2];
+      else if (branch === 'shop2') branchIds = [3];
+      else if (branch === 'wh') branchIds = [1];
+      else if (branch === 'rma') branchIds = [4];
+      else if (!isNaN(Number(branch))) branchIds = [Number(branch)];
+    }
+    const singleBranch = branchIds.length === 1;
+
+    const stockSql = `
+      SELECT p.id as product_id, p.name as product_name, p.sku,
              (SELECT image_url FROM product_images WHERE product_id = p.id LIMIT 1) as image,
-             p.selling_price,
-             b.id as branch_id, b.name as branch_name, b.code as branch_code
+             p.selling_price, p.stock_status,
+             SUM(inv.quantity - COALESCE(inv.reserved_qty, 0)) as available_qty,
+             MAX(COALESCE(inv.min_stock_level, ${DEFAULT_MIN_STOCK})) as min_stock_level,
+             STRING_AGG(DISTINCT b.name, ', ') as branch_names,
+             (EXISTS (SELECT 1 FROM order_items oi WHERE oi.product_id = p.id)
+              OR EXISTS (SELECT 1 FROM inventory_transactions it WHERE it.product_id = p.id)) as has_history
       FROM inventory inv
       JOIN products p ON inv.product_id = p.id
       JOIN branches b ON inv.branch_id = b.id
-      WHERE (inv.quantity - COALESCE(inv.reserved_qty, 0)) <= ?
+      WHERE p.status = 'published' AND inv.branch_id IN (${branchIds.join(',')})
+      GROUP BY p.id, p.name, p.sku, p.selling_price, p.stock_status
+      HAVING SUM(inv.quantity - COALESCE(inv.reserved_qty, 0)) <= MAX(COALESCE(inv.min_stock_level, ${DEFAULT_MIN_STOCK}))
+      ORDER BY available_qty ASC, p.name ASC
     `;
-    const stockParams: any[] = [SAFE_STOCK_THRESHOLD];
 
-    if (branch && branch !== 'all') {
-      if (branch === 'shop1') {
-        stockSql += ` AND (b.code LIKE '%SHOP-1%' OR b.id = 2)`;
-      } else if (branch === 'shop2') {
-        stockSql += ` AND (b.code LIKE '%SHOP-2%' OR b.id = 3)`;
-      } else if (branch === 'wh') {
-        stockSql += ` AND (b.code LIKE '%WH%' OR b.id = 1)`;
-      } else if (branch === 'rma') {
-        stockSql += ` AND (b.code LIKE '%RMA%' OR b.id = 4)`;
-      } else if (!isNaN(Number(branch))) {
-        stockSql += ` AND inv.branch_id = ?`;
-        stockParams.push(Number(branch));
-      }
-    }
-
-    stockSql += ` ORDER BY (inv.quantity - COALESCE(inv.reserved_qty, 0)) ASC, p.name ASC LIMIT 50`;
-
-    const rawStock = await query<any[]>(stockSql, stockParams);
+    const rawStockAll = await query<any[]>(stockSql, []);
+    // Drop never-stocked zero rows: a product at 0 with no history that is
+    // already marked Out of Stock is not an alert.
+    const rawStockFiltered = rawStockAll.filter((stk) => {
+      const avail = Number(stk.available_qty || 0);
+      if (avail > 0) return true;
+      return Boolean(stk.has_history) || stk.stock_status === 'In Stock';
+    });
+    const rawStock = rawStockFiltered.slice(0, 50);
 
     // 3. Format notifications into standard schema
     const notifications: Array<{
@@ -120,42 +143,42 @@ export async function GET(req: NextRequest) {
         amount: Number(ord.total_amount || 0),
         customerName: ord.customer_name || 'Walk-in Customer',
         branchName: ord.branch_name || 'Main Branch',
-        safeStockThreshold: SAFE_STOCK_THRESHOLD,
+        safeStockThreshold: DEFAULT_MIN_STOCK,
       });
     }
 
-    // Format low stock
+    // Format low stock — counts cover the full alert set, the list is capped
     let outOfStockCount = 0;
     let lowStockCount = 0;
+    for (const stk of rawStockFiltered) {
+      if (Number(stk.available_qty || 0) <= 0) outOfStockCount++;
+      else lowStockCount++;
+    }
 
     for (const stk of rawStock) {
       const avail = Math.max(0, Number(stk.available_qty || 0));
       const isOut = avail <= 0;
-
-      if (isOut) {
-        outOfStockCount++;
-      } else {
-        lowStockCount++;
-      }
+      const minStock = Number(stk.min_stock_level || DEFAULT_MIN_STOCK);
+      const where = singleBranch ? `in ${stk.branch_names}` : 'across all branches';
 
       notifications.push({
-        id: `stock-${stk.inventory_id}`,
+        id: `stock-${stk.product_id}`,
         category: 'low_stock',
         type: isOut ? 'out_of_stock' : 'low_stock',
         title: isOut ? `Out of Stock: ${stk.product_name}` : `Low Stock Alert: ${stk.product_name}`,
         message: isOut
-          ? `0 units remaining in ${stk.branch_name} (Safe stock: ${SAFE_STOCK_THRESHOLD})`
-          : `Only ${avail} unit${avail === 1 ? '' : 's'} left in ${stk.branch_name} (Safe stock: ${SAFE_STOCK_THRESHOLD})`,
+          ? `0 units remaining ${where} (Safe stock: ${minStock})`
+          : `Only ${avail} unit${avail === 1 ? '' : 's'} left ${where} (Safe stock: ${minStock})`,
         details: `SKU: ${stk.sku} • Price: ৳${Number(stk.selling_price || 0).toLocaleString()}`,
         time: new Date().toISOString(),
         timestamp: Date.now() - (avail * 60000), // Sort 0 stock higher
         link: `/admin/inventory?sku=${encodeURIComponent(stk.sku)}`,
         severity: isOut ? 'critical' : 'warning',
         stock: avail,
-        safeStockThreshold: SAFE_STOCK_THRESHOLD,
+        safeStockThreshold: minStock,
         sku: stk.sku,
         productId: stk.product_id,
-        branchName: stk.branch_name,
+        branchName: stk.branch_names,
       });
     }
 
@@ -170,13 +193,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       success: true,
       notifications,
-      safeStockThreshold: SAFE_STOCK_THRESHOLD,
+      safeStockThreshold: DEFAULT_MIN_STOCK,
       stats: {
         totalCount: notifications.length,
         newOrdersCount: rawOrders.length,
         lowStockCount: lowStockCount,
         outOfStockCount: outOfStockCount,
-        totalStockAlerts: rawStock.length,
+        totalStockAlerts: rawStockFiltered.length,
       },
     });
   } catch (error: any) {
