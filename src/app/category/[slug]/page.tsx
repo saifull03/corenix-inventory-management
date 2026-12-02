@@ -371,7 +371,10 @@ export default async function CategoryPage({ params, searchParams }: Props) {
               </p>
             )}
             {(category as any).long_desc && (
-              <div className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">{(category as any).long_desc}</div>
+              <div
+                className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed [&_p]:mb-3 [&_p:last-child]:mb-0 [&_strong]:font-bold [&_strong]:text-slate-800 dark:[&_strong]:text-slate-100"
+                dangerouslySetInnerHTML={{ __html: (category as any).long_desc }}
+              />
             )}
             {categoryFaqs.length > 0 && (
               <div>
