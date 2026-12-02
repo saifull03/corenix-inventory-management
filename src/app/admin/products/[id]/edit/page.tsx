@@ -70,6 +70,10 @@ export default function EditProductPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [slugError, setSlugError] = useState('');
   const [skuError, setSkuError] = useState('');
+  // Redirect option for the delete/archive modal
+  const [redirectChoice, setRedirectChoice] = useState<'none' | 'home' | 'category' | 'product'>('none');
+  const [redirectProductSlug, setRedirectProductSlug] = useState('');
+  const [redirectOptions, setRedirectOptions] = useState<{ id: number; name: string; slug: string }[]>([]);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [isUploadingGallery, setIsUploadingGallery] = useState(false);
   const [imagePreviewFailed, setImagePreviewFailed] = useState(false);
@@ -535,14 +539,48 @@ export default function EditProductPage() {
     }
   };
 
+  // Load redirect target options the first time the delete modal opens
+  useEffect(() => {
+    if (!showDeleteModal || redirectOptions.length > 0) return;
+    fetch('/api/products?limit=5000')
+      .then(r => r.json())
+      .then(d => {
+        if (Array.isArray(d.products)) {
+          setRedirectOptions(
+            d.products
+              .filter((p: any) => Number(p.id) !== Number(productId) && p.status !== 'archived')
+              .map((p: any) => ({ id: p.id, name: p.name, slug: p.slug }))
+          );
+        }
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showDeleteModal]);
+
+  const deleteRedirectTarget = (): string => {
+    if (redirectChoice === 'home') return '/';
+    if (redirectChoice === 'category' && selectedCategory?.slug) return `/category/${selectedCategory.slug}`;
+    if (redirectChoice === 'product' && redirectProductSlug) return `/product/${redirectProductSlug}`;
+    return '';
+  };
+
   const handleArchiveProduct = async () => {
     setIsDeleting(true);
     try {
-      const res = await fetch(`/api/products/${productId}`, { method: 'DELETE' });
+      const target = deleteRedirectTarget();
+      const res = await fetch(
+        `/api/products/${productId}${target ? `?redirect_to=${encodeURIComponent(target)}` : ''}`,
+        { method: 'DELETE' }
+      );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to archive product');
       setShowDeleteModal(false);
-      showToast('success', 'Product archived. It no longer appears in the store.');
+      showToast(
+        'success',
+        data.redirectCreated
+          ? 'Product archived. Its old URL now redirects to the page you chose.'
+          : 'Product archived. It no longer appears in the store.'
+      );
       setTimeout(() => {
         router.push('/admin/products');
       }, 1200);
@@ -556,11 +594,20 @@ export default function EditProductPage() {
   const handleDeletePermanently = async () => {
     setIsDeleting(true);
     try {
-      const res = await fetch(`/api/products/${productId}?permanent=1`, { method: 'DELETE' });
+      const target = deleteRedirectTarget();
+      const res = await fetch(
+        `/api/products/${productId}?permanent=1${target ? `&redirect_to=${encodeURIComponent(target)}` : ''}`,
+        { method: 'DELETE' }
+      );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to delete product');
       setShowDeleteModal(false);
-      showToast('success', 'Product deleted permanently.');
+      showToast(
+        'success',
+        data.redirectCreated
+          ? 'Product deleted permanently. Its old URL now redirects to the page you chose.'
+          : 'Product deleted permanently.'
+      );
       setTimeout(() => {
         router.push('/admin/products');
       }, 1200);
@@ -630,6 +677,42 @@ export default function EditProductPage() {
               <span className="font-bold text-slate-700 dark:text-slate-200">Archive</span> hides the product from
               the store and catalogue while keeping its full history. Use this if the product was ever sold.
             </p>
+
+            <div className="rounded-xl bg-slate-50 dark:bg-navy-950/60 border border-slate-200 dark:border-slate-800 px-4 py-3 space-y-2.5">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                Redirect this product&apos;s old URL (optional)
+              </label>
+              <select
+                value={redirectChoice}
+                onChange={(e) => setRedirectChoice(e.target.value as 'none' | 'home' | 'category' | 'product')}
+                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-brand-500"
+              >
+                <option value="none">No redirect — show 404 page</option>
+                <option value="home">Redirect to Homepage</option>
+                {selectedCategory?.slug && (
+                  <option value="category">Redirect to its category ({selectedCategory.name})</option>
+                )}
+                <option value="product">Redirect to another product…</option>
+              </select>
+              {redirectChoice === 'product' && (
+                <select
+                  value={redirectProductSlug}
+                  onChange={(e) => setRedirectProductSlug(e.target.value)}
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-brand-500"
+                >
+                  <option value="">Choose a product…</option>
+                  {redirectOptions.map(p => (
+                    <option key={p.id} value={p.slug}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                Visitors and search engines opening the old URL will be sent to the chosen page instead of a 404.
+                Redirects can be viewed and removed from the URL Redirects button on the Products page.
+              </p>
+            </div>
 
             <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
               <button

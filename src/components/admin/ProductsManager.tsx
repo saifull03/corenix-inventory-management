@@ -51,6 +51,7 @@ export interface ProductItem {
   discount_price?: number | null;
   total_stock?: number | null;
   stock_status?: string | null;
+  status?: string | null;
   seo_score?: number | null;
   is_featured?: number | boolean;
   is_hot?: number | boolean;
@@ -117,7 +118,15 @@ export default function ProductsManager({ initialProducts }: Props) {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [bulkWorking, setBulkWorking] = useState(false);
   const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false);
+  const [showBulkArchiveModal, setShowBulkArchiveModal] = useState(false);
   const [blockedAfterDelete, setBlockedAfterDelete] = useState<{ id: number; name: string }[]>([]);
+  // Redirect option shared by the bulk delete/archive modals
+  const [redirectChoice, setRedirectChoice] = useState<'none' | 'home' | 'product'>('none');
+  const [redirectProductSlug, setRedirectProductSlug] = useState('');
+  // URL Redirects manager
+  const [showRedirectsModal, setShowRedirectsModal] = useState(false);
+  const [redirectsList, setRedirectsList] = useState<{ id: number; source_slug: string; target_url: string }[]>([]);
+  const [redirectsLoading, setRedirectsLoading] = useState(false);
 
   // Extract unique categories & brands for dropdown filters
   const categoriesList = useMemo(() => {
@@ -323,27 +332,40 @@ export default function ProductsManager({ initialProducts }: Props) {
     }
   };
 
-  const runBulkAction = async (action: 'archive' | 'delete', ids: number[]) => {
+  const runBulkAction = async (action: 'archive' | 'delete', ids: number[], redirectTo?: string) => {
     const res = await fetch('/api/products/bulk', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, ids }),
+      body: JSON.stringify({ action, ids, ...(redirectTo ? { redirectTo } : {}) }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Bulk action failed');
     return data as { processedIds: number[]; blocked: { id: number; name: string }[] };
   };
 
-  const handleBulkArchive = async (ids: number[]) => {
+  const bulkRedirectTarget = (): string => {
+    if (redirectChoice === 'home') return '/';
+    if (redirectChoice === 'product' && redirectProductSlug) return `/product/${redirectProductSlug}`;
+    return '';
+  };
+
+  const resetRedirectPicker = () => {
+    setRedirectChoice('none');
+    setRedirectProductSlug('');
+  };
+
+  const handleBulkArchive = async (ids: number[], redirectTo?: string) => {
     if (ids.length === 0) return;
     setBulkWorking(true);
     try {
-      const data = await runBulkAction('archive', ids);
+      const data = await runBulkAction('archive', ids, redirectTo);
       setProducts(prev =>
         prev.map(p => (data.processedIds.includes(p.id) ? { ...p, status: 'archived' } : p))
       );
       setSelectedIds(prev => prev.filter(id => !data.processedIds.includes(id)));
       setBlockedAfterDelete(prev => prev.filter(b => !data.processedIds.includes(b.id)));
+      setShowBulkArchiveModal(false);
+      resetRedirectPicker();
       setToastMessage(`${data.processedIds.length} product(s) archived ✅`);
       setTimeout(() => setToastMessage(null), 3500);
     } catch (err: any) {
@@ -357,10 +379,11 @@ export default function ProductsManager({ initialProducts }: Props) {
     if (selectedIds.length === 0) return;
     setBulkWorking(true);
     try {
-      const data = await runBulkAction('delete', selectedIds);
+      const data = await runBulkAction('delete', selectedIds, bulkRedirectTarget() || undefined);
       setProducts(prev => prev.filter(p => !data.processedIds.includes(p.id)));
       setSelectedIds([]);
       setShowBulkDeleteModal(false);
+      resetRedirectPicker();
       if (data.blocked.length > 0) {
         setBlockedAfterDelete(data.blocked);
       } else {
@@ -373,6 +396,74 @@ export default function ProductsManager({ initialProducts }: Props) {
       setBulkWorking(false);
     }
   };
+
+  // ── URL Redirects manager ──
+  const loadRedirects = async () => {
+    setRedirectsLoading(true);
+    try {
+      const res = await fetch('/api/products/redirects');
+      const data = await res.json();
+      setRedirectsList(data.redirects || []);
+    } catch {
+      setRedirectsList([]);
+    } finally {
+      setRedirectsLoading(false);
+    }
+  };
+
+  const openRedirectsManager = () => {
+    setShowRedirectsModal(true);
+    loadRedirects();
+  };
+
+  const handleRemoveRedirect = async (id: number) => {
+    try {
+      const res = await fetch(`/api/products/redirects?id=${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Failed to remove redirect');
+      setRedirectsList(prev => prev.filter(r => r.id !== id));
+      setToastMessage('Redirect removed ✅');
+      setTimeout(() => setToastMessage(null), 3000);
+    } catch (err: any) {
+      alert('Error removing redirect: ' + err.message);
+    }
+  };
+
+  // Shared redirect-target picker used by the bulk delete & archive modals
+  const renderRedirectPicker = () => (
+    <div className="rounded-xl bg-slate-50 dark:bg-navy-950/60 border border-slate-200 dark:border-slate-800 px-4 py-3 space-y-2.5">
+      <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+        Redirect the old product URLs (optional)
+      </label>
+      <select
+        value={redirectChoice}
+        onChange={(e) => setRedirectChoice(e.target.value as 'none' | 'home' | 'product')}
+        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-brand-500"
+      >
+        <option value="none">No redirect — show 404 page</option>
+        <option value="home">Redirect to Homepage</option>
+        <option value="product">Redirect to another product…</option>
+      </select>
+      {redirectChoice === 'product' && (
+        <select
+          value={redirectProductSlug}
+          onChange={(e) => setRedirectProductSlug(e.target.value)}
+          className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-brand-500"
+        >
+          <option value="">Choose a product…</option>
+          {products
+            .filter(p => !selectedIds.includes(p.id) && p.status !== 'archived')
+            .map(p => (
+              <option key={p.id} value={p.slug}>
+                {p.name}
+              </option>
+            ))}
+        </select>
+      )}
+      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+        Visitors and search engines opening an old product URL will be sent to the chosen page instead of a 404.
+      </p>
+    </div>
+  );
 
   // Helper to highlight matching text
   const highlightMatch = (text: string | null | undefined, query: string) => {
@@ -443,6 +534,14 @@ export default function ProductsManager({ initialProducts }: Props) {
           <Plus className="w-4 h-4" />
           <span>Create New Product (18-Step)</span>
         </Link>
+        <button
+          type="button"
+          onClick={openRedirectsManager}
+          className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 font-bold text-xs flex items-center gap-2 transition-colors cursor-pointer"
+        >
+          <ExternalLink className="w-4 h-4" />
+          <span>URL Redirects</span>
+        </button>
       </div>
 
       {/* Quick Showcase Promotion Pills (Trending & Hot Deals Highlights) */}
@@ -741,7 +840,7 @@ export default function ProductsManager({ initialProducts }: Props) {
             <div className="flex items-center gap-2 ml-auto">
               <button
                 type="button"
-                onClick={() => handleBulkArchive(selectedIds)}
+                onClick={() => setShowBulkArchiveModal(true)}
                 disabled={bulkWorking}
                 className="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-white text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
               >
@@ -1113,6 +1212,116 @@ export default function ProductsManager({ initialProducts }: Props) {
         )}
       </div>
 
+      {/* Bulk Archive Confirmation Modal */}
+      {showBulkArchiveModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm px-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="shrink-0 w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 flex items-center justify-center">
+                <Archive className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-base font-black text-slate-900 dark:text-white">
+                  Archive {selectedIds.length} product{selectedIds.length === 1 ? '' : 's'}?
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  The selected products will be hidden from the store. Their data and history stay saved, and they can
+                  be published again later.
+                </p>
+              </div>
+            </div>
+            {renderRedirectPicker()}
+            <div className="flex gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowBulkArchiveModal(false);
+                  resetRedirectPicker();
+                }}
+                disabled={bulkWorking}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleBulkArchive(selectedIds, bulkRedirectTarget() || undefined)}
+                disabled={bulkWorking}
+                className="flex-1 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {bulkWorking ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Archiving...</span>
+                  </>
+                ) : (
+                  <>
+                    <Archive className="w-4 h-4" />
+                    <span>Archive {selectedIds.length} Product{selectedIds.length === 1 ? '' : 's'}</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* URL Redirects Manager Modal */}
+      {showRedirectsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm px-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4 max-h-[85vh] flex flex-col">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <h3 className="text-base font-black text-slate-900 dark:text-white">URL Redirects</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Old product URLs that send visitors to another page instead of a 404. Created when you delete or
+                  archive a product with a redirect target.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRedirectsModal(false)}
+                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="overflow-y-auto space-y-2 pr-1">
+              {redirectsLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-brand-500" />
+                </div>
+              ) : redirectsList.length === 0 ? (
+                <p className="text-xs text-slate-500 dark:text-slate-400 text-center py-8">
+                  No redirects yet. Delete or archive a product and choose a redirect target to create one.
+                </p>
+              ) : (
+                redirectsList.map(r => (
+                  <div
+                    key={r.id}
+                    className="flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950/50 px-3.5 py-2.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-mono text-rose-500 truncate">/product/{r.source_slug}</p>
+                      <p className="text-xs font-mono text-emerald-600 dark:text-emerald-400 truncate">
+                        → {r.target_url}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveRedirect(r.id)}
+                      className="shrink-0 px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Bulk Delete Confirmation Modal */}
       {showBulkDeleteModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm px-4">
@@ -1135,10 +1344,14 @@ export default function ProductsManager({ initialProducts }: Props) {
               Products with order, purchase, RMA or transfer history cannot be permanently deleted — those will be
               listed afterwards so you can archive them instead.
             </p>
+            {renderRedirectPicker()}
             <div className="flex gap-2.5 pt-1">
               <button
                 type="button"
-                onClick={() => setShowBulkDeleteModal(false)}
+                onClick={() => {
+                  setShowBulkDeleteModal(false);
+                  resetRedirectPicker();
+                }}
                 disabled={bulkWorking}
                 className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
               >

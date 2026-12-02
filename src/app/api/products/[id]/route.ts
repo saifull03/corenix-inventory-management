@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { query, queryOne } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
+import { createRedirect, isValidRedirectTarget, removeRedirectForSlug } from '@/lib/redirects';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -418,6 +419,12 @@ export async function PUT(req: NextRequest, { params }: RouteContext) {
       newData: { name, sku, slug, selling_price, status },
     });
 
+    // A live (published) product owns its URL again — drop any redirect an
+    // earlier delete/archive left behind for this slug.
+    if (slug && (!status || status === 'published')) {
+      await removeRedirectForSlug(slug);
+    }
+
     revalidatePath('/', 'page');
     return NextResponse.json({ success: true, message: 'Product updated successfully' });
   } catch (error: any) {
@@ -450,6 +457,16 @@ export async function DELETE(req: NextRequest, { params }: RouteContext) {
     }
 
     const permanent = req.nextUrl.searchParams.get('permanent') === '1';
+    const redirectToRaw = req.nextUrl.searchParams.get('redirect_to');
+
+    // The product's current slug is needed both for redirect validation and
+    // as the redirect source once the product is gone.
+    const current = await queryOne<any>(`SELECT id, slug FROM products WHERE id = ?`, [productId]);
+    if (!current) {
+      return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+    }
+    const redirectTo =
+      redirectToRaw && isValidRedirectTarget(redirectToRaw, current.slug) ? redirectToRaw.trim() : null;
 
     if (permanent) {
       // Hard delete. Child rows (images, specifications, descriptions, SEO,
@@ -485,8 +502,16 @@ export async function DELETE(req: NextRequest, { params }: RouteContext) {
         recordId: productId,
       });
 
+      if (redirectTo) {
+        await createRedirect(current.slug, redirectTo);
+      }
+
       revalidatePath('/', 'page');
-      return NextResponse.json({ success: true, message: 'Product deleted permanently' });
+      return NextResponse.json({
+        success: true,
+        message: 'Product deleted permanently',
+        redirectCreated: Boolean(redirectTo),
+      });
     }
 
     // Default: archive (soft delete) so foreign key integrity with orders is maintained
@@ -498,8 +523,16 @@ export async function DELETE(req: NextRequest, { params }: RouteContext) {
       recordId: productId,
     });
 
+    if (redirectTo) {
+      await createRedirect(current.slug, redirectTo);
+    }
+
     revalidatePath('/', 'page');
-    return NextResponse.json({ success: true, message: 'Product archived successfully' });
+    return NextResponse.json({
+      success: true,
+      message: 'Product archived successfully',
+      redirectCreated: Boolean(redirectTo),
+    });
   } catch (error: any) {
     console.error('Delete product error:', error);
     return NextResponse.json({ error: error.message || 'Server error' }, { status: 500 });

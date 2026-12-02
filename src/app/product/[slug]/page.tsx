@@ -1,5 +1,6 @@
 import React from 'react';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
+import { getRedirectTarget } from '@/lib/redirects';
 import Link from 'next/link';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
@@ -84,6 +85,12 @@ export default async function ProductDetailPage({ params }: Props) {
   ) : [];
 
   if (!product) {
+    // Deleted / archived products can leave a redirect behind so their old
+    // URL sends visitors to a chosen page instead of a 404.
+    const redirectTarget = await getRedirectTarget(slug);
+    if (redirectTarget) {
+      permanentRedirect(redirectTarget);
+    }
     notFound();
   }
 

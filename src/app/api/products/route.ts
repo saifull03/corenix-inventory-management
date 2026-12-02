@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { query, queryOne } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
+import { removeRedirectForSlug } from '@/lib/redirects';
 import { getPcBuilderSlots } from '@/lib/pc-builder-config';
 
 export async function GET(req: NextRequest) {
@@ -316,6 +317,10 @@ export async function POST(req: NextRequest) {
       recordId: productId,
       newData: { name, sku, finalSlug, selling_price },
     });
+
+    // The new product owns this URL now — remove any redirect an earlier
+    // deleted/archived product left behind for the same slug.
+    await removeRedirectForSlug(finalSlug);
 
     revalidatePath('/', 'page');
     return NextResponse.json({ success: true, productId, slug: finalSlug });
