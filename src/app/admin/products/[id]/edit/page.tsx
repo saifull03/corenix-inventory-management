@@ -73,6 +73,7 @@ export default function EditProductPage() {
   // Redirect option for the delete/archive modal
   const [redirectChoice, setRedirectChoice] = useState<'none' | 'home' | 'category' | 'product'>('none');
   const [redirectProductSlug, setRedirectProductSlug] = useState('');
+  const [redirectSearch, setRedirectSearch] = useState('');
   const [redirectOptions, setRedirectOptions] = useState<{ id: number; name: string; slug: string }[]>([]);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [isUploadingGallery, setIsUploadingGallery] = useState(false);
@@ -695,18 +696,80 @@ export default function EditProductPage() {
                 <option value="product">Redirect to another product…</option>
               </select>
               {redirectChoice === 'product' && (
-                <select
-                  value={redirectProductSlug}
-                  onChange={(e) => setRedirectProductSlug(e.target.value)}
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-brand-500"
-                >
-                  <option value="">Choose a product…</option>
-                  {redirectOptions.map(p => (
-                    <option key={p.id} value={p.slug}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                <div className="space-y-2">
+                  {redirectProductSlug ? (
+                    <div className="flex items-center gap-2 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2">
+                      <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span className="flex-1 min-w-0 truncate text-xs font-bold text-emerald-800 dark:text-emerald-200">
+                        {redirectOptions.find(p => p.slug === redirectProductSlug)?.name || redirectProductSlug}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRedirectProductSlug('');
+                          setRedirectSearch('');
+                        }}
+                        className="shrink-0 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 underline cursor-pointer"
+                      >
+                        Change
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="relative">
+                        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="text"
+                          value={redirectSearch}
+                          onChange={(e) => setRedirectSearch(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              const q = redirectSearch.trim().toLowerCase();
+                              const first = redirectOptions.find(
+                                p => !q || p.name.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q)
+                              );
+                              if (first) setRedirectProductSlug(first.slug);
+                            }
+                          }}
+                          placeholder="Search product by name — type & press Enter to jump"
+                          className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-brand-500"
+                        />
+                      </div>
+                      {redirectSearch.trim() && (
+                        <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
+                          {redirectOptions
+                            .filter(p => {
+                              const q = redirectSearch.trim().toLowerCase();
+                              return p.name.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q);
+                            })
+                            .slice(0, 30)
+                            .map(p => (
+                              <button
+                                key={p.id}
+                                type="button"
+                                onClick={() => setRedirectProductSlug(p.slug)}
+                                className="w-full text-left px-3 py-2 hover:bg-brand-50 dark:hover:bg-brand-950/40 transition-colors cursor-pointer"
+                              >
+                                <span className="block truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
+                                  {p.name}
+                                </span>
+                                <span className="block truncate text-[10px] font-mono text-slate-400">
+                                  /product/{p.slug}
+                                </span>
+                              </button>
+                            ))}
+                          {redirectOptions.filter(p => {
+                            const q = redirectSearch.trim().toLowerCase();
+                            return p.name.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q);
+                          }).length === 0 && (
+                            <p className="px-3 py-2.5 text-xs text-slate-500">No product matches “{redirectSearch}”.</p>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
               )}
               <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                 Visitors and search engines opening the old URL will be sent to the chosen page instead of a 404.

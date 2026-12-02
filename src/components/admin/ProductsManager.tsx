@@ -123,6 +123,7 @@ export default function ProductsManager({ initialProducts }: Props) {
   // Redirect option shared by the bulk delete/archive modals
   const [redirectChoice, setRedirectChoice] = useState<'none' | 'home' | 'product'>('none');
   const [redirectProductSlug, setRedirectProductSlug] = useState('');
+  const [redirectSearch, setRedirectSearch] = useState('');
   // URL Redirects manager
   const [showRedirectsModal, setShowRedirectsModal] = useState(false);
   const [redirectsList, setRedirectsList] = useState<{ id: number; source_slug: string; target_url: string }[]>([]);
@@ -352,6 +353,7 @@ export default function ProductsManager({ initialProducts }: Props) {
   const resetRedirectPicker = () => {
     setRedirectChoice('none');
     setRedirectProductSlug('');
+    setRedirectSearch('');
   };
 
   const handleBulkArchive = async (ids: number[], redirectTo?: string) => {
@@ -444,20 +446,101 @@ export default function ProductsManager({ initialProducts }: Props) {
         <option value="product">Redirect to another product…</option>
       </select>
       {redirectChoice === 'product' && (
-        <select
-          value={redirectProductSlug}
-          onChange={(e) => setRedirectProductSlug(e.target.value)}
-          className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-brand-500"
-        >
-          <option value="">Choose a product…</option>
-          {products
-            .filter(p => !selectedIds.includes(p.id) && p.status !== 'archived')
-            .map(p => (
-              <option key={p.id} value={p.slug}>
-                {p.name}
-              </option>
-            ))}
-        </select>
+        <div className="space-y-2">
+          {redirectProductSlug ? (
+            <div className="flex items-center gap-2 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2">
+              <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span className="flex-1 min-w-0 truncate text-xs font-bold text-emerald-800 dark:text-emerald-200">
+                {products.find(p => p.slug === redirectProductSlug)?.name || redirectProductSlug}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setRedirectProductSlug('');
+                  setRedirectSearch('');
+                }}
+                className="shrink-0 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 underline cursor-pointer"
+              >
+                Change
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="relative">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={redirectSearch}
+                  onChange={(e) => setRedirectSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const q = redirectSearch.trim().toLowerCase();
+                      const first = products.find(
+                        p =>
+                          !selectedIds.includes(p.id) &&
+                          p.status !== 'archived' &&
+                          (!q ||
+                            p.name.toLowerCase().includes(q) ||
+                            (p.sku || '').toLowerCase().includes(q) ||
+                            (p.brand_name || '').toLowerCase().includes(q) ||
+                            p.slug.toLowerCase().includes(q))
+                      );
+                      if (first) setRedirectProductSlug(first.slug);
+                    }
+                  }}
+                  placeholder="Search product by name, SKU or brand — type & press Enter to jump"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-brand-500"
+                />
+              </div>
+              {redirectSearch.trim() && (
+                <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
+                  {products
+                    .filter(p => {
+                      const q = redirectSearch.trim().toLowerCase();
+                      return (
+                        !selectedIds.includes(p.id) &&
+                        p.status !== 'archived' &&
+                        (p.name.toLowerCase().includes(q) ||
+                          (p.sku || '').toLowerCase().includes(q) ||
+                          (p.brand_name || '').toLowerCase().includes(q) ||
+                          p.slug.toLowerCase().includes(q))
+                      );
+                    })
+                    .slice(0, 30)
+                    .map(p => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setRedirectProductSlug(p.slug)}
+                        className="w-full text-left px-3 py-2 hover:bg-brand-50 dark:hover:bg-brand-950/40 transition-colors cursor-pointer"
+                      >
+                        <span className="block truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
+                          {p.name}
+                        </span>
+                        <span className="block truncate text-[10px] font-mono text-slate-400">
+                          {p.sku} · /product/{p.slug}
+                        </span>
+                      </button>
+                    ))}
+                  {products.filter(p => {
+                    const q = redirectSearch.trim().toLowerCase();
+                    return (
+                      !selectedIds.includes(p.id) &&
+                      p.status !== 'archived' &&
+                      (p.name.toLowerCase().includes(q) ||
+                        (p.sku || '').toLowerCase().includes(q) ||
+                        (p.brand_name || '').toLowerCase().includes(q) ||
+                        p.slug.toLowerCase().includes(q))
+                    );
+                  }).length === 0 && (
+                    <p className="px-3 py-2.5 text-xs text-slate-500">No product matches “{redirectSearch}”.</p>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
       )}
       <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
         Visitors and search engines opening an old product URL will be sent to the chosen page instead of a 404.
