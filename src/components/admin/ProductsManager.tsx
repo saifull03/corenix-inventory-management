@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import { adminAlert } from '@/lib/admin-events';
 import Link from 'next/link';
 import {
   Package,
@@ -113,7 +114,7 @@ export default function ProductsManager({ initialProducts }: Props) {
   const [copiedSku, setCopiedSku] = useState<string | null>(null);
   const [updatingFlag, setUpdatingFlag] = useState<{ id: number; field: 'is_featured' | 'is_hot' } | null>(null);
   const [updatingStockStatusId, setUpdatingStockStatusId] = useState<number | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const showToast = (text: string) => adminAlert({ type: 'success', title: text.replace(/ ?[✅⭐]/g, '') });
   // Bulk multi-select state
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [bulkWorking, setBulkWorking] = useState(false);
@@ -198,8 +199,7 @@ export default function ProductsManager({ initialProducts }: Props) {
       }
 
       const label = field === 'is_featured' ? 'Trending Status' : 'Hot Deal Status';
-      setToastMessage(`"${targetProduct.name.slice(0, 24)}..." ${label} is now ${newValue ? 'ACTIVE ⭐' : 'OFF'}`);
-      setTimeout(() => setToastMessage(null), 3000);
+      showToast(`"${targetProduct.name.slice(0, 24)}..." ${label} is now ${newValue ? 'ACTIVE ⭐' : 'OFF'}`);
     } catch (err: any) {
       // Rollback
       setProducts(prev =>
@@ -244,8 +244,7 @@ export default function ProductsManager({ initialProducts }: Props) {
         throw new Error('Failed to update product stock status');
       }
 
-      setToastMessage(`"${targetProduct.name.slice(0, 22)}..." status changed to "${newStockStatus}" ✅`);
-      setTimeout(() => setToastMessage(null), 3000);
+      showToast(`"${targetProduct.name.slice(0, 22)}..." status changed to "${newStockStatus}" ✅`);
     } catch (err: any) {
       // Rollback
       setProducts(prev =>
@@ -377,8 +376,7 @@ export default function ProductsManager({ initialProducts }: Props) {
       setBlockedAfterDelete(prev => prev.filter(b => !data.processedIds.includes(b.id)));
       setShowBulkArchiveModal(false);
       resetRedirectPicker();
-      setToastMessage(`${data.processedIds.length} product(s) archived ✅`);
-      setTimeout(() => setToastMessage(null), 3500);
+      showToast(`${data.processedIds.length} product(s) archived ✅`);
     } catch (err: any) {
       alert('Error archiving products: ' + err.message);
     } finally {
@@ -398,8 +396,7 @@ export default function ProductsManager({ initialProducts }: Props) {
       if (data.blocked.length > 0) {
         setBlockedAfterDelete(data.blocked);
       } else {
-        setToastMessage(`${data.processedIds.length} product(s) deleted permanently ✅`);
-        setTimeout(() => setToastMessage(null), 3500);
+        showToast(`${data.processedIds.length} product(s) deleted permanently ✅`);
       }
     } catch (err: any) {
       alert('Error deleting products: ' + err.message);
@@ -432,8 +429,7 @@ export default function ProductsManager({ initialProducts }: Props) {
       const res = await fetch(`/api/products/redirects?id=${id}`, { method: 'DELETE' });
       if (!res.ok) throw new Error('Failed to remove redirect');
       setRedirectsList(prev => prev.filter(r => r.id !== id));
-      setToastMessage('Redirect removed ✅');
-      setTimeout(() => setToastMessage(null), 3000);
+      showToast('Redirect removed ✅');
     } catch (err: any) {
       alert('Error removing redirect: ' + err.message);
     }
@@ -469,8 +465,7 @@ export default function ProductsManager({ initialProducts }: Props) {
       if (!res.ok) throw new Error('Failed to restore product');
       setArchiveData(prev => ({ ...prev, archived: prev.archived.filter(p => p.id !== id) }));
       setProducts(prev => prev.map(p => (p.id === id ? { ...p, status: 'published' } : p)));
-      setToastMessage('Product restored and published again ✅');
-      setTimeout(() => setToastMessage(null), 3000);
+      showToast('Product restored and published again ✅');
     } catch (err: any) {
       alert('Error restoring product: ' + err.message);
     }
@@ -482,8 +477,7 @@ export default function ProductsManager({ initialProducts }: Props) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to delete product');
       setConfirmDeleteArchivedId(null);
-      setToastMessage('Product deleted permanently ✅');
-      setTimeout(() => setToastMessage(null), 3000);
+      showToast('Product deleted permanently ✅');
       loadArchiveData();
       setProducts(prev => prev.filter(p => p.id !== id));
     } catch (err: any) {
@@ -657,14 +651,6 @@ export default function ProductsManager({ initialProducts }: Props) {
 
   return (
     <div className="space-y-6">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed top-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900 text-white dark:bg-brand-500 dark:text-navy-950 font-bold text-xs shadow-2xl border border-white/10 animate-in fade-in slide-in-from-top-4 duration-300">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 dark:text-emerald-950" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
       {/* Top Header */}
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>

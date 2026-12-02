@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { adminAlert } from '@/lib/admin-events';
 import {
   ArrowDown,
   ArrowUp,
@@ -375,11 +376,14 @@ export default function PcBuilderConfigManager() {
       setSlotsState(
         selections.map((s) => ({ category_id: s.category_id, subcategory_id: s.subcategory_id, image_url: s.image_url }))
       );
-      setMessage(
-        selections.length
-          ? `Saved. The PC Builder now shows ${selections.length} ${selections.length === 1 ? 'category' : 'categories'} in this order, with the images shown in the preview.`
-          : 'Saved. No categories are selected, so the PC Builder uses its built-in default slots.'
-      );
+      setMessage('');
+      adminAlert({
+        type: 'success',
+        title: 'PC Builder saved',
+        message: selections.length
+          ? `Now showing ${selections.length} ${selections.length === 1 ? 'category' : 'categories'} in your order.`
+          : 'No categories selected — default slots are used.',
+      });
     } catch (e: any) {
       setError(e.message || 'Unable to save PC Builder configuration.');
     } finally {

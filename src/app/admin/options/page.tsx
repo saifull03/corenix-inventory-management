@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { adminAlert } from '@/lib/admin-events';
 import { Plus, Trash2, Save, Loader2, CheckCircle2, AlertCircle, Eye, EyeOff, Upload, X } from 'lucide-react';
 import { fileToImageDataUrl } from '@/components/admin/imageDataUrl';
 
@@ -138,7 +139,8 @@ export default function AdminOptionsPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Save failed');
-      setMessage({ type: 'success', text: 'Option library saved. Products can now use these values.' });
+      setMessage(null);
+      adminAlert({ type: 'success', title: 'Option library saved' });
       await load();
     } catch (e: any) {
       setMessage({ type: 'error', text: e.message || 'Failed to save.' });

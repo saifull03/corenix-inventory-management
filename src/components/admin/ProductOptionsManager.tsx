@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { adminAlert } from '@/lib/admin-events';
 import { Plus, Trash2, Save, Loader2, CheckCircle2, AlertCircle, Upload, X } from 'lucide-react';
 import { fileToImageDataUrl } from './imageDataUrl';
 
@@ -294,11 +295,11 @@ export default function ProductOptionsManager({
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Save failed');
-      setMessage({
+      setMessage(null);
+      adminAlert({
         type: 'success',
-        text: payloadGroups.length
-          ? 'Options saved — the product page now shows the ticked values under the price.'
-          : 'All options removed from this product.',
+        title: payloadGroups.length ? 'Options saved' : 'Options removed',
+        message: payloadGroups.length ? 'Shown under the product price.' : undefined,
       });
       await load();
     } catch (e: any) {

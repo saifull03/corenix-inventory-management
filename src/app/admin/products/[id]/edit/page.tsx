@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { adminAlert } from '@/lib/admin-events';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -79,7 +80,6 @@ export default function EditProductPage() {
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [isUploadingGallery, setIsUploadingGallery] = useState(false);
   const [imagePreviewFailed, setImagePreviewFailed] = useState(false);
-  const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const imageFileRef = useRef<HTMLInputElement>(null);
   const galleryFileRef = useRef<HTMLInputElement>(null);
 
@@ -128,10 +128,9 @@ export default function EditProductPage() {
   const [galleryImages, setGalleryImages] = useState<string[]>([]);
   const [galleryUrl, setGalleryUrl] = useState('');
 
-  // Show toast notification
+  // Show toast notification (global animated event alert)
   const showToast = (type: 'success' | 'error', text: string) => {
-    setToastMessage({ type, text });
-    setTimeout(() => setToastMessage(null), 4000);
+    adminAlert({ type, title: text });
   };
 
   // Load initial data
@@ -633,24 +632,6 @@ export default function EditProductPage() {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-20">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div
-          className={`fixed top-4 right-4 z-50 px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs font-bold transition-all ${
-            toastMessage.type === 'success'
-              ? 'bg-emerald-600 text-white'
-              : 'bg-rose-600 text-white'
-          }`}
-        >
-          {toastMessage.type === 'success' ? (
-            <CheckCircle2 className="w-4 h-4 text-white" />
-          ) : (
-            <AlertCircle className="w-4 h-4 text-white" />
-          )}
-          <span>{toastMessage.text}</span>
-        </div>
-      )}
-
       {/* Delete Product Confirmation Modal */}
       {showDeleteModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm px-4">

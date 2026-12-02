@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { adminAlert } from '@/lib/admin-events';
 import { Check, GripVertical, LayoutTemplate, Save, Search } from 'lucide-react';
 import { LANDING_PRODUCT_POSITIONS } from '@/lib/landing-product-config';
 
@@ -110,7 +111,8 @@ export default function LandingProductsManager() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Unable to save product placements.');
-      setMessage('Saved. The landing page now uses this product order.');
+      setMessage('');
+      adminAlert({ type: 'success', title: 'Landing products saved', message: 'The homepage now uses this order.' });
       setPlacements((current) => [
         ...current.filter((placement) => placement.position !== position),
         ...selected.map((productId, orderIndex) => ({

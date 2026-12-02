@@ -29,6 +29,7 @@ import {
   LayoutGrid
 } from 'lucide-react';
 import { MEGA_CATEGORIES } from '@/lib/categories-data';
+import { adminAlert } from '@/lib/admin-events';
 import ProductOptionsManager, { ProductOptionsPayloadGroup } from '@/components/admin/ProductOptionsManager';
 
 
@@ -286,13 +287,13 @@ export default function CreateProductPage() {
     const slugErr = slugError || (await checkUniqueValue('slug', formData.slug));
     if (slugErr) {
       setSlugError(slugErr);
-      alert(slugErr);
+      adminAlert({ type: 'error', title: slugErr });
       return;
     }
     const skuErr = skuError || (await checkUniqueValue('sku', formData.sku));
     if (skuErr) {
       setSkuError(skuErr);
-      alert(skuErr);
+      adminAlert({ type: 'error', title: skuErr });
       return;
     }
     setIsSubmitting(true);
@@ -376,21 +377,21 @@ export default function CreateProductPage() {
             });
             const optData = await optRes.json();
             if (!optRes.ok || !optData.success) throw new Error(optData.error || 'options failed');
-            alert('Product published successfully with full official specifications and options! Live on storefront.');
+            adminAlert({ type: 'success', title: 'Product published', message: 'Live on storefront, with its options.' });
             router.push('/admin/products');
           } catch (optErr) {
-            alert('Product published, but its options could not be saved. You can add them from the product edit page.');
+            adminAlert({ type: 'warning', title: 'Product published', message: 'Its options could not be saved — add them from the edit page.' });
             router.push(`/admin/products/${data.productId}/edit`);
           }
         } else {
-          alert('Product published successfully with full official specifications! Live on storefront.');
+          adminAlert({ type: 'success', title: 'Product published', message: 'Live on storefront.' });
           router.push('/admin/products');
         }
       } else {
-        alert(data.error || 'Failed to publish product.');
+        adminAlert({ type: 'error', title: data.error || 'Failed to publish product.' });
       }
     } catch (err: any) {
-      alert('Error creating product.');
+      adminAlert({ type: 'error', title: 'Error creating product.' });
     } finally {
       setIsSubmitting(false);
     }
