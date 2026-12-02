@@ -72,7 +72,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
      JOIN brands b ON p.brand_id = b.id
      JOIN categories c ON p.category_id = c.id
      WHERE b.id = ? AND p.status = 'published'
-     GROUP BY p.id
+     GROUP BY p.id, b.id, c.id
      ORDER BY ${orderBy}`,
     [brand.id]
   );

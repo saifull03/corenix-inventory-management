@@ -20,7 +20,7 @@ export default async function AdminProductsPage() {
      FROM products p
      JOIN brands b ON p.brand_id = b.id
      JOIN categories c ON p.category_id = c.id
-     GROUP BY p.id
+     GROUP BY p.id, b.id, c.id
      ORDER BY p.id DESC`
   );
 

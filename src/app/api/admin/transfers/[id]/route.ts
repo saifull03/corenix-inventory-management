@@ -98,7 +98,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
     if (action === 'receive') {
       // 1. Update transfer status
-      await query('UPDATE stock_transfers SET status = "received", received_at = NOW() WHERE id = ?', [transferId]);
+      await query('UPDATE stock_transfers SET status = \'received\', received_at = NOW() WHERE id = ?', [transferId]);
 
       // 2. Add inventory to destination branch and update serial numbers
       for (const item of items) {
@@ -159,7 +159,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       return NextResponse.json({ success: true, message: `Transfer ${transfer.transfer_number} marked as received!` });
     } else if (action === 'cancel') {
       // Revert stock back to source branch
-      await query('UPDATE stock_transfers SET status = "cancelled" WHERE id = ?', [transferId]);
+      await query('UPDATE stock_transfers SET status = \'cancelled\' WHERE id = ?', [transferId]);
 
       for (const item of items) {
         const qty = Number(item.quantity);

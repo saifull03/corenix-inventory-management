@@ -24,15 +24,15 @@ export async function GET(req: NextRequest) {
     const dateParams: any[] = [];
 
     if (dateRange === 'today') {
-      dateFilterSql = ' AND DATE(o.created_at) = CURDATE()';
+      dateFilterSql = ' AND DATE(o.created_at) = CURRENT_DATE';
     } else if (dateRange === 'yesterday') {
-      dateFilterSql = ' AND DATE(o.created_at) = DATE_SUB(CURDATE(), INTERVAL 1 DAY)';
+      dateFilterSql = ' AND DATE(o.created_at) = CURRENT_DATE - INTERVAL \'1 day\'';
     } else if (dateRange === 'last_7_days') {
-      dateFilterSql = ' AND o.created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)';
+      dateFilterSql = ' AND o.created_at >= NOW() - INTERVAL \'7 days\'';
     } else if (dateRange === 'this_month') {
-      dateFilterSql = ' AND YEAR(o.created_at) = YEAR(CURDATE()) AND MONTH(o.created_at) = MONTH(CURDATE())';
+      dateFilterSql = ' AND EXTRACT(YEAR FROM o.created_at) = EXTRACT(YEAR FROM CURRENT_DATE) AND EXTRACT(MONTH FROM o.created_at) = EXTRACT(MONTH FROM CURRENT_DATE)';
     } else if (dateRange === 'last_month') {
-      dateFilterSql = ' AND o.created_at >= DATE_SUB(CURDATE(), INTERVAL 1 MONTH)';
+      dateFilterSql = ' AND o.created_at >= CURRENT_DATE - INTERVAL \'1 month\'';
     } else if (dateRange === 'custom' && startDate && endDate) {
       dateFilterSql = ' AND DATE(o.created_at) >= ? AND DATE(o.created_at) <= ?';
       dateParams.push(startDate, endDate);

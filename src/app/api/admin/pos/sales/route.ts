@@ -65,11 +65,11 @@ export async function GET(req: NextRequest) {
 
     if (dateRange && dateRange !== 'all') {
       if (dateRange === 'today') {
-        sql += ` AND DATE(o.created_at) = CURDATE()`;
+        sql += ` AND DATE(o.created_at) = CURRENT_DATE`;
       } else if (dateRange === '7days') {
-        sql += ` AND o.created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)`;
+        sql += ` AND o.created_at >= NOW() - INTERVAL '7 days'`;
       } else if (dateRange === '30days') {
-        sql += ` AND o.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)`;
+        sql += ` AND o.created_at >= NOW() - INTERVAL '30 days'`;
       }
     }
 

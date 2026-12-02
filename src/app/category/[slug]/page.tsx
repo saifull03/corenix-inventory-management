@@ -59,7 +59,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const sortBy = sParams.sort || 'featured';
 
   const conditions: string[] = [
-    'p.status = "published"',
+    'p.status = \'published\'',
     `p.category_id IN (
       WITH RECURSIVE cat_tree AS (
         SELECT id FROM categories WHERE id = ?
@@ -92,7 +92,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
      JOIN brands b ON p.brand_id = b.id
      JOIN categories c ON p.category_id = c.id
      WHERE ${conditions.join(' AND ')}
-     GROUP BY p.id
+     GROUP BY p.id, b.id, c.id
      ORDER BY ${orderBy}`,
     queryParams
   );
@@ -109,7 +109,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
          SELECT c.id FROM categories c JOIN cat_tree ct ON c.parent_id = ct.id
        )
        SELECT id FROM cat_tree
-     ) AND p.status = 'published'
+     ) AND p.status = \'published\'
      ORDER BY b.name ASC`,
     [category.id]
   );

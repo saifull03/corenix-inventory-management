@@ -117,7 +117,7 @@ export async function searchProducts(options: SearchOptions): Promise<{
     JOIN brands b ON p.brand_id = b.id
     JOIN categories c ON p.category_id = c.id
     WHERE ${whereClause}
-    GROUP BY p.id
+    GROUP BY p.id, b.id, c.id
     ORDER BY ${orderBy}
     LIMIT ? OFFSET ?
   `;
@@ -233,8 +233,7 @@ async function trackSearchQuery(q: string) {
   try {
     await query(
       `INSERT INTO search_analytics (query, hits_count)
-       VALUES (?, 1)
-       ON DUPLICATE KEY UPDATE hits_count = hits_count + 1`,
+       VALUES (?, 1)`,
       [q.toLowerCase()]
     );
   } catch (e) {

@@ -53,12 +53,12 @@ export default async function AdminDashboardPage() {
          COUNT(*) as today_orders,
          COALESCE(SUM(total_amount), 0) as today_revenue,
          COALESCE(SUM(gross_profit), 0) as today_profit
-       FROM orders WHERE DATE(created_at) = CURDATE() AND branch_id = ?`
+       FROM orders WHERE DATE(created_at) = CURRENT_DATE AND branch_id = ?`
     : `SELECT
          COUNT(*) as today_orders,
          COALESCE(SUM(total_amount), 0) as today_revenue,
          COALESCE(SUM(gross_profit), 0) as today_profit
-       FROM orders WHERE DATE(created_at) = CURDATE()`;
+       FROM orders WHERE DATE(created_at) = CURRENT_DATE`;
   const todayStats = await query<any[]>(todaySalesSql, salesParams);
 
   // 2. Fetch inventory valuation

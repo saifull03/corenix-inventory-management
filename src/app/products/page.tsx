@@ -23,7 +23,7 @@ export default async function ProductsCataloguePage({ searchParams }: Props) {
   const brandFilter = sParams.brand;
   const sortBy = sParams.sort || 'featured';
 
-  const conditions: string[] = ['p.status = "published"'];
+  const conditions: string[] = ['p.status = \'published\''];
   const params: any[] = [];
 
   if (categoryFilter) {
@@ -58,7 +58,7 @@ export default async function ProductsCataloguePage({ searchParams }: Props) {
      JOIN brands b ON p.brand_id = b.id
      JOIN categories c ON p.category_id = c.id
      WHERE ${conditions.join(' AND ')}
-     GROUP BY p.id
+     GROUP BY p.id, b.id, c.id
      ORDER BY ${orderBy}`,
     params
   );

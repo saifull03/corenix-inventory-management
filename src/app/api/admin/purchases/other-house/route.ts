@@ -237,8 +237,8 @@ export async function POST(req: NextRequest) {
         await query(
           `INSERT INTO inventory (product_id, branch_id, quantity)
            VALUES (?, ?, ?)
-           ON DUPLICATE KEY UPDATE quantity = quantity + ?`,
-          [productId, branchId, quantity || 1, quantity || 1]
+           ON CONFLICT (product_id, branch_id) DO UPDATE SET quantity = inventory.quantity + EXCLUDED.quantity`,
+          [productId, branchId, quantity || 1]
         );
 
         await query(
