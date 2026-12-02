@@ -29,6 +29,7 @@ import {
   LayoutGrid
 } from 'lucide-react';
 import { buildCategoryGroups } from '@/lib/categories-data';
+import MediaPicker from '@/components/admin/MediaPicker';
 import { adminAlert } from '@/lib/admin-events';
 import ProductOptionsManager, { ProductOptionsPayloadGroup } from '@/components/admin/ProductOptionsManager';
 
@@ -150,6 +151,7 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
 
   // Image management state
   const [additionalImages, setAdditionalImages] = useState<string[]>(() => initial?.additionalImages ?? []);
+  const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
   const [uploadingPrimary, setUploadingPrimary] = useState(false);
   const [uploadingGallery, setUploadingGallery] = useState(false);
   const [urlInput, setUrlInput] = useState('');
@@ -160,6 +162,9 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
   const uploadFile = async (file: File): Promise<string | null> => {
     const fd = new FormData();
     fd.append('file', file);
+    // Store the photo in the Image Manager, inside the selected category's folder
+    const catSlug = (categories || []).find((c: any) => c.id === formData.category_id)?.slug;
+    fd.append('folder', catSlug || 'products');
     try {
       const res = await fetch('/api/admin/upload', { method: 'POST', body: fd });
       const data = await res.json();
@@ -1111,6 +1116,14 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
                     {uploadingPrimary ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
                     Upload from Computer
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setMediaPickerOpen(true)}
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs transition-colors w-fit"
+                  >
+                    <Image className="w-3.5 h-3.5" />
+                    Choose from Image Manager
+                  </button>
                 </div>
               </div>
             </div>
@@ -1749,6 +1762,14 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
           </div>
         )}
       </div>
+    <MediaPicker
+      open={mediaPickerOpen}
+      onClose={() => setMediaPickerOpen(false)}
+      onSelect={(url) => {
+        if (!formData.primary_image) handleChange('primary_image', url);
+        setAdditionalImages(prev => (prev.includes(url) ? prev : [...prev, url]));
+      }}
+    />
     </div>
   );
 }

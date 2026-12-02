@@ -1,21 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { writeFile, mkdir } from 'fs/promises';
-import path from 'path';
 import sharp from 'sharp';
+import { getFolderBySlug, storeMediaFile } from '@/lib/media';
+
+// Uploads are stored in the Image Manager (database-backed media library),
+// organized into folders. The form field "folder" may be:
+//  - a media folder slug (e.g. the product's category slug like "ram"),
+//  - or a legacy bucket: brands | products | banners | categories | general.
+const LEGACY_FOLDERS: Record<string, string> = {
+  brands: 'brands',
+  products: 'products',
+  banners: 'banners',
+  categories: 'categories',
+  general: 'uncategorized',
+};
 
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
     const file = formData.get('file') as File | null;
-
     if (!file) {
       return NextResponse.json({ success: false, error: 'No file uploaded.' }, { status: 400 });
     }
 
-    const folderRaw = (formData.get('folder') as string) || 'banners';
-    const safeFolder = ['brands', 'products', 'banners', 'categories', 'general'].includes(folderRaw) ? folderRaw : 'banners';
-
-    // Validate file type
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/svg+xml'];
     if (!allowedTypes.includes(file.type)) {
       return NextResponse.json(
@@ -23,45 +29,48 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-
-    // Limit size: 8MB
     const maxSize = 8 * 1024 * 1024;
     if (file.size > maxSize) {
-      return NextResponse.json(
-        { success: false, error: 'File too large. Maximum allowed size is 8 MB.' },
-        { status: 400 }
-      );
+      return NextResponse.json({ success: false, error: 'File too large. Maximum allowed size is 8 MB.' }, { status: 400 });
     }
+
+    // Resolve the target folder in the Image Manager
+    const folderRaw = ((formData.get('folder') as string) || 'products').trim();
+    const mapped = LEGACY_FOLDERS[folderRaw] || folderRaw;
+    const folder = (await getFolderBySlug(mapped)) || (await getFolderBySlug('products'));
+    const width = mapped === 'banners' ? 1600 : mapped === 'brands' ? 400 : 1000;
 
     const bytes = Buffer.from(await file.arrayBuffer());
     const isSvg = file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg');
-    const width = safeFolder === 'banners' ? 1600 : safeFolder === 'brands' ? 400 : 800;
-    const output = isSvg
-      ? bytes
-      : await sharp(bytes, { animated: false })
+    let output = bytes;
+    let outWidth: number | null = null;
+    let outHeight: number | null = null;
+    if (!isSvg) {
+      output = await sharp(bytes, { animated: false })
         .resize({ width, withoutEnlargement: true, fit: 'inside' })
-        .webp({ quality: 80 })
+        .webp({ quality: 82 })
         .toBuffer();
+      const meta = await sharp(output).metadata();
+      outWidth = meta.width ?? null;
+      outHeight = meta.height ?? null;
+    }
     const outputType = isSvg ? 'image/svg+xml' : 'image/webp';
 
-    // Build safe filename
-    const ext = isSvg ? 'svg' : 'webp';
-    const prefix = safeFolder === 'brands' ? 'brand' : safeFolder === 'products' ? 'prod' : safeFolder === 'categories' ? 'category' : 'banner';
-    const safeName = `${prefix}_${Date.now()}_${Math.floor(Math.random() * 10000)}.${ext}`;
-
-    // Resolve upload directory
-    const uploadDir = path.join(process.cwd(), 'public', 'uploads', safeFolder);
-    await mkdir(uploadDir, { recursive: true });
-
-    const filePath = path.join(uploadDir, safeName);
-    await writeFile(filePath, output);
-
-    const publicUrl = `/uploads/${safeFolder}/${safeName}`;
+    const stored = await storeMediaFile({
+      folderId: folder ? folder.id : null,
+      filename: file.name || `upload-${Date.now()}`,
+      mimeType: outputType,
+      buffer: output,
+      width: outWidth,
+      height: outHeight,
+    });
 
     return NextResponse.json({
       success: true,
-      url: publicUrl,
-      filename: safeName,
+      url: stored.url,
+      id: stored.id,
+      folder: folder?.slug,
+      filename: file.name,
       size: output.length,
       type: outputType,
     });
@@ -70,9 +79,3 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: error.message || 'Upload failed' }, { status: 500 });
   }
 }
-
-export const config = {
-  api: {
-    bodyParser: false,
-  },
-};

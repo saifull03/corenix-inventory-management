@@ -31,7 +31,7 @@ import {
   Cpu,
   X,
   PanelLeftClose,
-  MessageSquareWarning, Star, Settings } from 'lucide-react';
+  MessageSquareWarning, Star, Settings, Images } from 'lucide-react';
 import { useAdminSidebar } from './AdminSidebarContext';
 
 interface MenuItemDef {
@@ -51,6 +51,7 @@ const rawMenuItems: MenuItemDef[] = [
   { label: 'Products Catalogue', href: '/admin/products', icon: Package },
   { label: 'Add New Product', href: '/admin/products/create', icon: Package, indent: true },
   { label: 'Categories', href: '/admin/categories', icon: Layers },
+  { label: 'Image Manager', href: '/admin/media', icon: Images },
   { label: 'Brands', href: '/admin/brands', icon: Tag },
   { label: 'Product Options', href: '/admin/options', icon: SlidersHorizontal },
   { label: 'Product Reviews', href: '/admin/reviews', icon: Star },
