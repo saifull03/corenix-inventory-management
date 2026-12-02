@@ -28,7 +28,7 @@ import {
   ChevronRight,
   LayoutGrid
 } from 'lucide-react';
-import { MEGA_CATEGORIES } from '@/lib/categories-data';
+import { buildCategoryGroups } from '@/lib/categories-data';
 import { adminAlert } from '@/lib/admin-events';
 import ProductOptionsManager, { ProductOptionsPayloadGroup } from '@/components/admin/ProductOptionsManager';
 
@@ -94,6 +94,7 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
 
   // Categories & Brands for dropdowns
   const [categories, setCategories] = useState<any[]>([]);
+  const categoryGroups = React.useMemo(() => buildCategoryGroups((categories || []) as any), [categories]);
   const [brands, setBrands] = useState<any[]>([]);
 
   // Form State - Clean blank state with placeholder guidance
@@ -265,7 +266,7 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
     parentDerivedRef.current = true;
     const cat = categories.find((c: any) => c.id === formData.category_id);
     if (!cat) return;
-    for (const parent of MEGA_CATEGORIES) {
+    for (const parent of categoryGroups) {
       const items = parent.columns ? parent.columns.flat() : parent.items || [];
       if (items.some((sub: any) => sub.slug === cat.slug || sub.name?.toLowerCase() === cat.name?.toLowerCase())) {
         setSelectedParentSlug(parent.slug);
@@ -669,7 +670,7 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
 
         {/* TAB 2: CATEGORY — 2-step picker */}
         {activeTab === 2 && (() => {
-          const selectedParent = MEGA_CATEGORIES.find(c => c.slug === selectedParentSlug);
+          const selectedParent = categoryGroups.find(c => c.slug === selectedParentSlug);
           const subItems = selectedParent
             ? selectedParent.columns
               ? selectedParent.columns.flat()
@@ -744,7 +745,7 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
               {/* STEP 1 — Parent category cards */}
               {!selectedParentSlug && (
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                  {MEGA_CATEGORIES.map(parent => {
+                  {categoryGroups.map(parent => {
                     const subCount = parent.columns
                       ? parent.columns.flat().length
                       : (parent.items || []).length;

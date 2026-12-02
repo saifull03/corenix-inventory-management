@@ -19,10 +19,11 @@ import {
   CreditCard
 } from 'lucide-react';
 import CategoryNav from '@/components/layout/CategoryNav';
-import { MEGA_CATEGORIES } from '@/lib/categories-data';
+import { useMenu } from '@/components/MenuProvider';
 import { useCart } from '@/context/CartContext';
 
 export default function Navbar() {
+  const MEGA_CATEGORIES = useMenu();
   const siteName = useSiteName();
   const router = useRouter();
   const { cartCount } = useCart();

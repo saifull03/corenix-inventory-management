@@ -5,6 +5,8 @@ import { CartProvider } from '@/context/CartContext';
 import { SITE_URL, DEFAULT_OG_IMAGE } from '@/lib/site';
 import { getSiteName } from '@/lib/site-settings';
 import SiteNameProvider from '@/components/SiteNameProvider';
+import MenuProvider from '@/components/MenuProvider';
+import { getMenuTree } from '@/lib/menu';
 
 export async function generateMetadata(): Promise<Metadata> {
   const siteName = await getSiteName();
@@ -39,6 +41,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const siteName = await getSiteName();
+  const menuTree = await getMenuTree();
   return (
     <html lang="en" className="light font-sans" data-theme="light" suppressHydrationWarning>
       <head>
@@ -58,7 +61,9 @@ export default async function RootLayout({
         <ThemeProvider>
           <CartProvider>
             <SiteNameProvider initialName={siteName}>
-              {children}
+              <MenuProvider initialTree={menuTree}>
+                {children}
+              </MenuProvider>
             </SiteNameProvider>
           </CartProvider>
         </ThemeProvider>

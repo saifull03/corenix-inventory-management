@@ -2,7 +2,8 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { MEGA_CATEGORIES, SubCategory } from '@/lib/categories-data';
+import { SubCategory } from '@/lib/categories-data';
+import { useMenu } from '@/components/MenuProvider';
 
 function BrandFlyout({
   sub,
@@ -54,6 +55,7 @@ function BrandFlyout({
 }
 
 export default function CategoryNav() {
+  const MEGA_CATEGORIES = useMenu();
   const [activeCategorySlug, setActiveCategorySlug] = useState<string | null>(null);
   const [activeSubSlug, setActiveSubSlug] = useState<string | null>(null);
   const leaveTimerRef = useRef<NodeJS.Timeout | null>(null);

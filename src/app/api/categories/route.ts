@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query, queryOne } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
+import { invalidateMenuCache } from '@/lib/menu';
 
 export async function GET() {
   try {
@@ -18,6 +19,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  invalidateMenuCache();
   try {
     const body = await req.json();
     const {
@@ -103,6 +105,7 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
+  invalidateMenuCache();
   try {
     const body = await req.json();
     const {
@@ -200,6 +203,7 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  invalidateMenuCache();
   try {
     const { searchParams } = new URL(req.url);
     const idParam = searchParams.get('id');
