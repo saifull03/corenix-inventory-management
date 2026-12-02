@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
+import { SITE_URL } from '@/lib/site';
 
 export async function GET() {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://corenix.com.bd';
+  const baseUrl = SITE_URL;
 
   const content = `User-agent: *
 Allow: /

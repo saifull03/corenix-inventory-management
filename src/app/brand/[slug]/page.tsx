@@ -8,6 +8,7 @@ import { query, queryOne } from '@/lib/db';
 import { Brand, Product, Category } from '@/lib/types';
 import { Globe, ArrowRight, ShieldCheck, ArrowUpDown } from 'lucide-react';
 import type { Metadata } from 'next';
+import { SITE_URL, SITE_NAME, absoluteUrl, DEFAULT_OG_IMAGE } from '@/lib/site';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -17,7 +18,7 @@ interface Props {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const brand = await queryOne<Brand>(
-    `SELECT name, slug, description, short_desc, meta_title, meta_desc, canonical_url, og_title, og_desc
+    `SELECT name, slug, description, short_desc, meta_title, meta_desc, canonical_url, og_title, og_desc, og_image, banner, logo
      FROM brands WHERE slug = ?`,
     [slug]
   );
@@ -29,13 +30,25 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = brand.meta_title || `${brand.name} Price in Bangladesh | Official CORENIX`;
   const description = brand.meta_desc || `Buy genuine ${brand.name} products in Bangladesh at CORENIX. Official warranty and multi-branch availability.`;
 
+  const pageUrl = `${SITE_URL}/brand/${brand.slug}`;
+  const ogImage = (brand as any).og_image || (brand as any).banner || (brand as any).logo || DEFAULT_OG_IMAGE;
   return {
     title,
     description,
+    alternates: { canonical: pageUrl },
     openGraph: {
       title: brand.og_title || title,
       description: brand.og_desc || description,
-      url: `https://corenix.com.bd/brand/${brand.slug}`,
+      url: pageUrl,
+      siteName: SITE_NAME,
+      type: 'website',
+      images: [{ url: absoluteUrl(ogImage), alt: `${brand.name} Price in Bangladesh` }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: brand.og_title || title,
+      description: brand.og_desc || description,
+      images: [absoluteUrl(ogImage)],
     },
   };
 }
@@ -86,8 +99,19 @@ export default async function BrandPage({ params, searchParams }: Props) {
     [brand.id]
   );
 
+  const brandJsonLd = {
+    '@context': 'https://schema.org/',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
+      { '@type': 'ListItem', position: 2, name: 'Products', item: `${SITE_URL}/products` },
+      { '@type': 'ListItem', position: 3, name: brand.name, item: `${SITE_URL}/brand/${brand.slug}` },
+    ],
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800 dark:bg-navy-950 dark:text-slate-100 font-sans transition-colors duration-200">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(brandJsonLd) }} />
       <Navbar />
 
       <main className="flex-1 max-w-7xl mx-auto px-4 py-8 w-full">

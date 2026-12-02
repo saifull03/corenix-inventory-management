@@ -8,6 +8,7 @@ import { query, queryOne } from '@/lib/db';
 import { Category, Product, Brand } from '@/lib/types';
 import { Filter, SlidersHorizontal, ArrowUpDown, ChevronRight, HelpCircle } from 'lucide-react';
 import type { Metadata } from 'next';
+import { SITE_URL, SITE_NAME, absoluteUrl, DEFAULT_OG_IMAGE } from '@/lib/site';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -17,7 +18,7 @@ interface Props {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const category = await queryOne<Category>(
-    `SELECT name, slug, h1, meta_title, meta_desc, focus_keyword, canonical_url, og_title, og_desc
+    `SELECT name, slug, h1, meta_title, meta_desc, focus_keyword, canonical_url, og_title, og_desc, og_image, banner, image
      FROM categories WHERE slug = ?`,
     [slug]
   );
@@ -26,16 +27,28 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: 'Category Not Found | CORENIX' };
   }
 
-  const title = category.meta_title || `${category.name} Price in Bangladesh | CORENIX`;
+  const title = category.meta_title || `${category.name} Price in Bangladesh 2026 | CORENIX`;
   const description = category.meta_desc || `Buy ${category.name} in Bangladesh with official manufacturer warranty at CORENIX. Check price, specs & availability.`;
+  const pageUrl = `${SITE_URL}/category/${category.slug}`;
+  const ogImage = (category as any).og_image || (category as any).banner || (category as any).image || DEFAULT_OG_IMAGE;
 
   return {
     title,
     description,
+    alternates: { canonical: pageUrl },
     openGraph: {
       title: category.og_title || title,
       description: category.og_desc || description,
-      url: `https://corenix.com.bd/category/${category.slug}`,
+      url: pageUrl,
+      siteName: SITE_NAME,
+      type: 'website',
+      images: [{ url: absoluteUrl(ogImage), alt: `${category.name} Price in Bangladesh` }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: category.og_title || title,
+      description: category.og_desc || description,
+      images: [absoluteUrl(ogImage)],
     },
   };
 }
@@ -120,8 +133,40 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     [category.id]
   );
 
+  // SEO content data — everything below is computed from this category's
+  // real products and stored copy; nothing is invented.
+  const pricedProducts = products.filter((p) => Number(p.selling_price) > 0);
+  const effectivePrice = (p: any) => Number(p.discount_price) > 0 && Number(p.discount_price) < Number(p.selling_price) ? Number(p.discount_price) : Number(p.selling_price);
+  const priceMin = pricedProducts.length ? Math.min(...pricedProducts.map(effectivePrice)) : 0;
+  const priceMax = pricedProducts.length ? Math.max(...pricedProducts.map(effectivePrice)) : 0;
+  const categoryFaqs: Array<{ question: string; answer: string }> = (() => {
+    try {
+      const raw = (category as any).faq_json;
+      const parsed = typeof raw === 'string' ? JSON.parse(raw || '[]') : raw || [];
+      return Array.isArray(parsed) ? parsed.filter((f: any) => f && f.question && f.answer).map((f: any) => ({ question: String(f.question), answer: String(f.answer) })) : [];
+    } catch { return []; }
+  })();
+  const categoryJsonLd: any = {
+    '@context': 'https://schema.org/',
+    '@graph': [
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
+          { '@type': 'ListItem', position: 2, name: 'Products', item: `${SITE_URL}/products` },
+          { '@type': 'ListItem', position: 3, name: category.name, item: `${SITE_URL}/category/${category.slug}` },
+        ],
+      },
+      ...(categoryFaqs.length > 0 ? [{
+        '@type': 'FAQPage',
+        mainEntity: categoryFaqs.map((f) => ({ '@type': 'Question', name: f.question, acceptedAnswer: { '@type': 'Answer', text: f.answer } })),
+      }] : []),
+    ],
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800 dark:bg-navy-950 dark:text-slate-100 font-sans transition-colors duration-200">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(categoryJsonLd) }} />
       <Navbar />
 
       <main className="flex-1 max-w-7xl mx-auto px-4 py-8 w-full">
@@ -308,17 +353,38 @@ export default async function CategoryPage({ params, searchParams }: Props) {
               </div>
             )}
 
-            {/* SEO Content & Long Description at Bottom (Requirement 5) */}
-            <div className="mt-12 p-6 sm:p-8 rounded-2xl bg-white dark:bg-navy-900/60 border border-slate-200/80 dark:border-slate-800 space-y-4 text-xs text-slate-600 dark:text-slate-300 leading-relaxed shadow-xs">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Buying Guide: Best {category.name} in Bangladesh
-              </h3>
-              <p>
-                When purchasing {category.name} hardware at CORENIX, you receive 100% genuine components backed by official brand warranty and multi-branch support. Compare models, review benchmark specifications, and pick up directly from our Uttara Flagship (Shop 1) or Dhanmondi branch (Shop 2).
-              </p>
-            </div>
           </div>
         </div>
+        {/* ─── Category SEO content: real price range, stored guide copy, FAQs ─── */}
+        {(pricedProducts.length > 0 || (category as any).long_desc || categoryFaqs.length > 0) && (
+          <section className="mt-10 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 space-y-6">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white">{category.name} Price in Bangladesh</h2>
+            {pricedProducts.length > 0 && (
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                CORENIX currently lists {products.length} {category.name} product{products.length === 1 ? '' : 's'}
+                {availableBrands.length > 0 && <> from {availableBrands.map((b) => b.name).join(', ')}</>},
+                with prices from ৳{priceMin.toLocaleString()} to ৳{priceMax.toLocaleString()}. Every product carries its
+                official warranty as listed on the product page, and live stock is shown per branch before you order.
+              </p>
+            )}
+            {(category as any).long_desc && (
+              <div className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">{(category as any).long_desc}</div>
+            )}
+            {categoryFaqs.length > 0 && (
+              <div>
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-3">{category.name} — Frequently Asked Questions</h2>
+                <div className="space-y-4">
+                  {categoryFaqs.map((f, i) => (
+                    <div key={i}>
+                      <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">{f.question}</h3>
+                      <p className="text-sm text-slate-600 dark:text-slate-300 mt-1 leading-relaxed whitespace-pre-line">{f.answer}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+        )}
       </main>
 
       <Footer />

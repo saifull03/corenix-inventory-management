@@ -7,10 +7,21 @@ import { query } from '@/lib/db';
 import { Product, Category, Brand } from '@/lib/types';
 import { Layers, ArrowUpDown, Filter } from 'lucide-react';
 import type { Metadata } from 'next';
+import { SITE_URL, SITE_NAME, DEFAULT_OG_IMAGE } from '@/lib/site';
 
 export const metadata: Metadata = {
-  title: 'All Hardware & PC Components Catalogue | CORENIX',
-  description: 'Explore full computing hardware catalogue at CORENIX Bangladesh. Processors, Graphics Cards, Laptops, Motherboards, RAM and SSDs with official warranty.',
+  title: 'All Products Price in Bangladesh | CORENIX',
+  description: 'Explore the full CORENIX catalogue: processors, graphics cards, laptops, motherboards, RAM and SSDs at the best price in Bangladesh with official warranty.',
+  alternates: { canonical: `${SITE_URL}/products` },
+  openGraph: {
+    title: 'All Products Price in Bangladesh | CORENIX',
+    description: 'Full CORENIX catalogue with live price in Bangladesh, official warranty and multi-branch stock.',
+    url: `${SITE_URL}/products`,
+    siteName: SITE_NAME,
+    type: 'website',
+    images: [{ url: DEFAULT_OG_IMAGE, alt: 'CORENIX Products Price in Bangladesh' }],
+  },
+  twitter: { card: 'summary_large_image', title: 'All Products Price in Bangladesh | CORENIX', images: [DEFAULT_OG_IMAGE] },
 };
 
 interface Props {

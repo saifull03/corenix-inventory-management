@@ -30,8 +30,7 @@ import {
   Cpu,
   X,
   PanelLeftClose,
-  MessageSquareWarning,
-} from 'lucide-react';
+  MessageSquareWarning, Star } from 'lucide-react';
 import { useAdminSidebar } from './AdminSidebarContext';
 
 interface MenuItemDef {
@@ -53,6 +52,7 @@ const rawMenuItems: MenuItemDef[] = [
   { label: 'Categories', href: '/admin/categories', icon: Layers },
   { label: 'Brands', href: '/admin/brands', icon: Tag },
   { label: 'Product Options', href: '/admin/options', icon: SlidersHorizontal },
+  { label: 'Product Reviews', href: '/admin/reviews', icon: Star },
   { label: 'Dynamic Attributes', href: '/admin/attributes', icon: Sliders },
   { label: 'Multi-Branch Inventory', href: '/admin/inventory', icon: Warehouse },
   { label: 'Stock Transfer', href: '/admin/inventory/transfer', icon: ArrowRightLeft, indent: true },

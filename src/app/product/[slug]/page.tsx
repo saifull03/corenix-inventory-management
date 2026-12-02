@@ -10,6 +10,9 @@ import ProductActionButtons from '@/components/products/ProductActionButtons';
 import { ProductVariantProvider } from '@/components/products/ProductVariantContext';
 import ProductPriceWithOptions from '@/components/products/ProductPriceWithOptions';
 import { getProductOptions } from '@/lib/product-options';
+import ProductReviews from '@/components/products/ProductReviews';
+import { getApprovedReviews, getReviewSummary } from '@/lib/reviews';
+import { SITE_URL, SITE_NAME, absoluteUrl } from '@/lib/site';
 import { query, queryOne } from '@/lib/db';
 import { Product, ProductSpecification, ProductInventory } from '@/lib/types';
 import {
@@ -36,7 +39,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const product = await queryOne<any>(
     `SELECT p.name, p.slug, b.name as brand_name,
-            ps.meta_title, ps.meta_desc, ps.canonical_url, ps.og_title, ps.og_desc
+            ps.meta_title, ps.meta_desc, ps.canonical_url, ps.og_title, ps.og_desc, ps.og_image,
+            (SELECT pi.image_url FROM product_images pi WHERE pi.product_id = p.id AND pi.is_primary = 1 LIMIT 1) as primary_image
      FROM products p
      JOIN brands b ON p.brand_id = b.id
      LEFT JOIN product_seo ps ON p.id = ps.product_id
@@ -51,14 +55,26 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = product.meta_title || `${product.name} Price in Bangladesh | CORENIX`;
   const description = product.meta_desc || `Buy ${product.name} from ${product.brand_name} at CORENIX. Official warranty and multi-branch stock.`;
 
+  const pageUrl = `${SITE_URL}/product/${product.slug}`;
+  const ogImage = product.og_image || product.primary_image;
+
   return {
     title,
     description,
+    alternates: { canonical: pageUrl },
     openGraph: {
       title: product.og_title || title,
       description: product.og_desc || description,
-      url: `https://corenix.com.bd/product/${product.slug}`,
-      siteName: 'CORENIX',
+      url: pageUrl,
+      siteName: SITE_NAME,
+      type: 'website',
+      ...(ogImage ? { images: [{ url: absoluteUrl(ogImage), alt: product.name }] } : {}),
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: product.og_title || title,
+      description: product.og_desc || description,
+      ...(ogImage ? { images: [absoluteUrl(ogImage)] } : {}),
     },
   };
 }
@@ -125,6 +141,11 @@ export default async function ProductDetailPage({ params }: Props) {
   // 3b. Fetch selectable product options (Color / Switch / Type ...) with price adjustments
   const productOptions = await getProductOptions(product.id).catch(() => []);
 
+  // 3c. Real customer reviews (approved only) — drives the reviews section
+  // and, when at least one exists, the AggregateRating schema.
+  const reviewSummary = await getReviewSummary(product.id).catch(() => ({ count: 0, average: 0 }));
+  const approvedReviews = await getApprovedReviews(product.id).catch(() => []);
+
   // 4. Fetch related products in the same category
   const rawRelated = await query<Product[]>(
     `SELECT p.*,
@@ -164,26 +185,78 @@ export default async function ProductDetailPage({ params }: Props) {
 
   const totalAvailableStock = inventory.reduce((acc, curr) => acc + Math.max(0, curr.quantity - curr.reserved_qty), 0);
 
-  // Structured Data (JSON-LD)
-  const jsonLd = {
+  // FAQs stored for this product (used for both the visible FAQ section and
+  // FAQPage schema, so the two always match).
+  const productFaqs: Array<{ question: string; answer: string }> = (() => {
+    try {
+      const raw = (product as any).faq_json;
+      const parsed = typeof raw === 'string' ? JSON.parse(raw || '[]') : raw || [];
+      return Array.isArray(parsed)
+        ? parsed.filter((f: any) => f && f.question && f.answer).map((f: any) => ({ question: String(f.question), answer: String(f.answer) }))
+        : [];
+    } catch {
+      return [];
+    }
+  })();
+
+  // Structured Data (JSON-LD) — Product + BreadcrumbList (+ FAQPage and
+  // AggregateRating only when the real data behind them exists).
+  const productUrl = `${SITE_URL}/product/${product.slug}`;
+  const jsonLd: any = {
     '@context': 'https://schema.org/',
-    '@type': 'Product',
-    name: product.name,
-    image: [product.primary_image || 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7'],
-    description: (product as any).overview || product.name,
-    sku: product.sku,
-    brand: {
-      '@type': 'Brand',
-      name: product.brand_name,
-    },
-    offers: {
-      '@type': 'Offer',
-      url: `https://corenix.com.bd/product/${product.slug}`,
-      priceCurrency: 'BDT',
-      price: currentPrice,
-      availability: totalAvailableStock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-      itemCondition: 'https://schema.org/NewCondition',
-    },
+    '@graph': [
+      {
+        '@type': 'Product',
+        name: product.name,
+        ...(product.primary_image ? { image: [absoluteUrl(product.primary_image)] } : {}),
+        description: (product as any).overview || product.name,
+        sku: product.sku,
+        ...(product.model ? { mpn: product.model } : {}),
+        brand: {
+          '@type': 'Brand',
+          name: product.brand_name,
+        },
+        offers: {
+          '@type': 'Offer',
+          url: productUrl,
+          priceCurrency: 'BDT',
+          price: currentPrice,
+          availability: totalAvailableStock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+          itemCondition: 'https://schema.org/NewCondition',
+          seller: { '@type': 'Organization', name: SITE_NAME },
+        },
+        ...(reviewSummary.count > 0
+          ? {
+              aggregateRating: {
+                '@type': 'AggregateRating',
+                ratingValue: reviewSummary.average,
+                reviewCount: reviewSummary.count,
+              },
+            }
+          : {}),
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
+          { '@type': 'ListItem', position: 2, name: 'Products', item: `${SITE_URL}/products` },
+          { '@type': 'ListItem', position: 3, name: product.category_name, item: `${SITE_URL}/category/${product.category_slug}` },
+          { '@type': 'ListItem', position: 4, name: product.name, item: productUrl },
+        ],
+      },
+      ...(productFaqs.length > 0
+        ? [
+            {
+              '@type': 'FAQPage',
+              mainEntity: productFaqs.map((f) => ({
+                '@type': 'Question',
+                name: f.question,
+                acceptedAnswer: { '@type': 'Answer', text: f.answer },
+              })),
+            },
+          ]
+        : []),
+    ],
   };
 
   return (
@@ -437,6 +510,26 @@ export default async function ProductDetailPage({ params }: Props) {
                 </div>
               </div>
             )}
+            {/* FAQs */}
+            {productFaqs.length > 0 && (
+              <div className="bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2 mb-4">
+                  <HelpCircle className="w-5 h-5 text-[#2340D0] dark:text-[#4F6BEA]" />
+                  Frequently Asked Questions
+                </h2>
+                <div className="space-y-4">
+                  {productFaqs.map((f, i) => (
+                    <div key={i}>
+                      <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">{f.question}</h3>
+                      <p className="text-sm text-slate-600 dark:text-slate-300 mt-1 leading-relaxed whitespace-pre-line">{f.answer}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Customer Reviews */}
+            <ProductReviews productId={product.id} initialReviews={approvedReviews as any} summary={reviewSummary} />
           </div>
 
           {/* Right Sidebar */}

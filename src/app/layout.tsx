@@ -2,17 +2,31 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
 import { CartProvider } from '@/context/CartContext';
+import { SITE_URL, SITE_NAME, DEFAULT_OG_IMAGE } from '@/lib/site';
+
+const HOME_TITLE = `${SITE_NAME} - Largest Computer, Laptop & Gadget Shop in Bangladesh`;
+const HOME_DESC =
+  'Buy laptops, gaming PCs, processors, graphics cards, RAM, motherboards and gadgets at the best price in Bangladesh from CORENIX. Official warranty, multi-branch stock and fast delivery.';
 
 export const metadata: Metadata = {
-  title: 'CORENIX | Enterprise Computing & Technology Ecosystem',
-  description: 'Official retailer for high-performance computer hardware, laptops, PC components, enthusiast custom builds, and multi-branch RMA service in Bangladesh.',
-  keywords: 'corenix, computer bd, graphics card price, gaming laptop bd, pc builder bangladesh, msi bd, asus bd, rtx 5060 bd',
+  metadataBase: new URL(SITE_URL),
+  title: HOME_TITLE,
+  description: HOME_DESC,
+  keywords: 'computer price in bangladesh, laptop price in bangladesh, graphics card price in bd, gaming pc bd, pc builder bangladesh, processor price in bd, ram price in bd',
+  alternates: { canonical: '/' },
   openGraph: {
-    title: 'CORENIX | Next-Gen Computing Hardware & Tech Ecosystem',
-    description: 'Explore the latest graphics cards, processors, DDR5 memory, gaming displays, and instant multi-branch stock.',
-    url: 'https://corenix.com.bd',
-    siteName: 'CORENIX Bangladesh',
+    title: HOME_TITLE,
+    description: HOME_DESC,
+    url: SITE_URL,
+    siteName: SITE_NAME,
     type: 'website',
+    images: [{ url: DEFAULT_OG_IMAGE, alt: 'CORENIX - Computer, Laptop & Gadget Shop in Bangladesh' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: HOME_TITLE,
+    description: HOME_DESC,
+    images: [DEFAULT_OG_IMAGE],
   },
 };
 

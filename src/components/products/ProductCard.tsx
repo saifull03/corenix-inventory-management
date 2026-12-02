@@ -149,7 +149,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
         {/* Title: Fixed 2-line box so titles always occupy the exact same vertical space */}
         <div className="h-11 sm:h-12 overflow-hidden mb-2">
-          <h3 className="line-clamp-2 text-sm sm:text-base font-semibold leading-snug text-slate-900 dark:text-white">
+          <div className="line-clamp-2 text-sm sm:text-base font-semibold leading-snug text-slate-900 dark:text-white">
             <Link
               href={`/product/${product.slug}`}
               title={product.name}
@@ -157,7 +157,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             >
               {product.name}
             </Link>
-          </h3>
+          </div>
         </div>
 
         {/* Pricing: Aligned to bottom with reserved height for consistency across discount & non-discount products */}

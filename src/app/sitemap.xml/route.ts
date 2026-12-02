@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import { SITE_URL } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://corenix.com.bd';
+  const baseUrl = SITE_URL;
 
   const urls: string[] = [
     `<url><loc>${baseUrl}</loc><priority>1.0</priority><changefreq>daily</changefreq></url>`,
@@ -23,15 +24,15 @@ export async function GET() {
     const seoPages = await query<any[]>(`SELECT slug, created_at FROM seo_landing_pages WHERE is_published = 1`);
 
     for (const c of categories || []) {
-      urls.push(`<url><loc>${baseUrl}/category/${c.slug}</loc><priority>0.85</priority><changefreq>daily</changefreq></url>`);
+      urls.push(`<url><loc>${baseUrl}/category/${c.slug}</loc>${c.updated_at ? `<lastmod>${new Date(c.updated_at).toISOString()}</lastmod>` : ''}<priority>0.85</priority><changefreq>daily</changefreq></url>`);
     }
 
     for (const b of brands || []) {
-      urls.push(`<url><loc>${baseUrl}/brand/${b.slug}</loc><priority>0.8</priority><changefreq>weekly</changefreq></url>`);
+      urls.push(`<url><loc>${baseUrl}/brand/${b.slug}</loc>${b.updated_at ? `<lastmod>${new Date(b.updated_at).toISOString()}</lastmod>` : ''}<priority>0.8</priority><changefreq>weekly</changefreq></url>`);
     }
 
     for (const p of products || []) {
-      urls.push(`<url><loc>${baseUrl}/product/${p.slug}</loc><priority>0.8</priority><changefreq>daily</changefreq></url>`);
+      urls.push(`<url><loc>${baseUrl}/product/${p.slug}</loc>${p.updated_at ? `<lastmod>${new Date(p.updated_at).toISOString()}</lastmod>` : ''}<priority>0.8</priority><changefreq>daily</changefreq></url>`);
     }
 
     for (const sp of seoPages || []) {
