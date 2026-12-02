@@ -399,7 +399,47 @@ export async function DELETE(req: NextRequest, { params }: RouteContext) {
       return NextResponse.json({ error: 'Invalid product ID' }, { status: 400 });
     }
 
-    // Set to archived / draft rather than hard cascade delete to maintain foreign key integrity with orders
+    const permanent = req.nextUrl.searchParams.get('permanent') === '1';
+
+    if (permanent) {
+      // Hard delete. Child rows (images, specifications, descriptions, SEO,
+      // inventory, serials, landing placements, relations) are removed by
+      // ON DELETE CASCADE. Rows that must be preserved for business history
+      // (order_items, purchase_order_items, rma_cases, stock_transfer_items)
+      // use NO ACTION, so the delete fails with a foreign-key error when the
+      // product has order/purchase history — in that case archive instead.
+      const existing = await queryOne<any>(`SELECT id FROM products WHERE id = ?`, [productId]);
+      if (!existing) {
+        return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+      }
+      try {
+        await query(`DELETE FROM products WHERE id = ?`, [productId]);
+      } catch (error: any) {
+        const msg = String(error?.message || '');
+        if (error?.code === '23503' || msg.includes('violates foreign key constraint')) {
+          return NextResponse.json(
+            {
+              error:
+                'This product has order, purchase, RMA or transfer history and cannot be deleted permanently. Archive it instead to hide it from the store.',
+              code: 'HAS_HISTORY',
+            },
+            { status: 409 }
+          );
+        }
+        throw error;
+      }
+
+      await logAudit({
+        module: 'Catalogue',
+        action: 'Delete Product (Permanent)',
+        recordId: productId,
+      });
+
+      revalidatePath('/', 'page');
+      return NextResponse.json({ success: true, message: 'Product deleted permanently' });
+    }
+
+    // Default: archive (soft delete) so foreign key integrity with orders is maintained
     await query(`UPDATE products SET status = 'archived', updated_at = NOW() WHERE id = ?`, [productId]);
 
     await logAudit({

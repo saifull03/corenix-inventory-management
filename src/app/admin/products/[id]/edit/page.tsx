@@ -66,6 +66,8 @@ export default function EditProductPage() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [isUploadingGallery, setIsUploadingGallery] = useState(false);
   const [imagePreviewFailed, setImagePreviewFailed] = useState(false);
@@ -480,6 +482,42 @@ export default function EditProductPage() {
     }
   };
 
+  const handleArchiveProduct = async () => {
+    setIsDeleting(true);
+    try {
+      const res = await fetch(`/api/products/${productId}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to archive product');
+      setShowDeleteModal(false);
+      showToast('success', 'Product archived. It no longer appears in the store.');
+      setTimeout(() => {
+        router.push('/admin/products');
+      }, 1200);
+    } catch (err: any) {
+      showToast('error', err.message || 'Error archiving product');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleDeletePermanently = async () => {
+    setIsDeleting(true);
+    try {
+      const res = await fetch(`/api/products/${productId}?permanent=1`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to delete product');
+      setShowDeleteModal(false);
+      showToast('success', 'Product deleted permanently.');
+      setTimeout(() => {
+        router.push('/admin/products');
+      }, 1200);
+    } catch (err: any) {
+      showToast('error', err.message || 'Error deleting product');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">
@@ -511,6 +549,75 @@ export default function EditProductPage() {
         </div>
       )}
 
+      {/* Delete Product Confirmation Modal */}
+      {showDeleteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm px-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="shrink-0 w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950/60 flex items-center justify-center">
+                <Trash2 className="w-5 h-5 text-rose-600 dark:text-rose-400" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-base font-black text-slate-900 dark:text-white">Delete this product?</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <span className="font-bold text-slate-700 dark:text-slate-200">{formData.name || 'This product'}</span>
+                  {formData.sku ? <span className="font-mono"> ({formData.sku})</span> : null}
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-100 dark:border-rose-900/60 px-4 py-3">
+              <p className="text-xs text-rose-700 dark:text-rose-300 leading-relaxed">
+                <span className="font-bold">Permanent delete</span> removes the product with all its images,
+                specifications, SEO data, stock and serial records. This cannot be undone. Products with order
+                or purchase history cannot be permanently deleted — archive those instead.
+              </p>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              <span className="font-bold text-slate-700 dark:text-slate-200">Archive</span> hides the product from
+              the store and catalogue while keeping its full history. Use this if the product was ever sold.
+            </p>
+
+            <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowDeleteModal(false)}
+                disabled={isDeleting}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleArchiveProduct}
+                disabled={isDeleting}
+                className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-white text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                Archive Only
+              </button>
+              <button
+                type="button"
+                onClick={handleDeletePermanently}
+                disabled={isDeleting}
+                className="flex-1 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {isDeleting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Working...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-4 h-4" />
+                    <span>Delete Permanently</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Top Header & Breadcrumb */}
       <div className="flex items-center justify-between flex-wrap gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div className="space-y-1">
@@ -532,6 +639,15 @@ export default function EditProductPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setShowDeleteModal(true)}
+            className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 dark:text-rose-400 border border-rose-200 dark:border-rose-900 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Delete Product</span>
+          </button>
+
           <Link
             href={`/product/${formData.slug}`}
             target="_blank"
