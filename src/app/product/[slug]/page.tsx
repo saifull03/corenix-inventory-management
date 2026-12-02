@@ -215,7 +215,13 @@ export default async function ProductDetailPage({ params }: Props) {
 
             {/* Left — Interactive Gallery (client) */}
             <div className="border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 p-5">
-              <ProductDetailActions product={product} allImages={allImages} />
+              <ProductDetailActions
+                product={product}
+                allImages={allImages}
+                optionImages={Array.from(new Set(
+                  productOptions.flatMap((g) => g.values.map((v) => v.image_url).filter((u): u is string => !!u))
+                ))}
+              />
             </div>
 
             {/* Right — Product Info */}
