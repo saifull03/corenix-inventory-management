@@ -1,0 +1,76 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
+import { query, queryOne } from '@/lib/db';
+import { logAudit } from '@/lib/audit';
+
+// POST /api/products/bulk  { action: 'archive' | 'delete', ids: number[] }
+// Bulk actions for the admin product list multi-select.
+// - archive: soft delete (status = 'archived') for all ids in one update.
+// - delete: permanent delete per product. Child rows cascade; products with
+//   order/purchase/RMA/transfer history fail the FK check and are reported
+//   back in `blocked` so the admin can archive those instead.
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const action = body?.action;
+    const rawIds: unknown[] = Array.isArray(body?.ids) ? body.ids : [];
+    const ids = Array.from(
+      new Set(rawIds.map((v) => parseInt(String(v), 10)).filter((n) => !isNaN(n) && n > 0))
+    ).slice(0, 500);
+
+    if (action !== 'archive' && action !== 'delete') {
+      return NextResponse.json({ error: 'Invalid bulk action' }, { status: 400 });
+    }
+    if (ids.length === 0) {
+      return NextResponse.json({ error: 'No products selected' }, { status: 400 });
+    }
+
+    if (action === 'archive') {
+      const placeholders = ids.map(() => '?').join(', ');
+      await query(
+        `UPDATE products SET status = 'archived', updated_at = NOW() WHERE id IN (${placeholders})`,
+        ids
+      );
+      await logAudit({
+        module: 'Catalogue',
+        action: 'Bulk Archive Products',
+        recordId: ids[0],
+        newData: { count: ids.length, ids },
+      });
+      revalidatePath('/', 'page');
+      return NextResponse.json({ success: true, action, processedIds: ids, blocked: [] });
+    }
+
+    // Permanent delete, one by one so history-protected products are reported
+    // instead of failing the whole batch.
+    const deletedIds: number[] = [];
+    const blocked: { id: number; name: string }[] = [];
+    for (const productId of ids) {
+      const product = await queryOne<any>(`SELECT id, name FROM products WHERE id = ?`, [productId]);
+      if (!product) continue;
+      try {
+        await query(`DELETE FROM products WHERE id = ?`, [productId]);
+        deletedIds.push(productId);
+      } catch (error: any) {
+        const msg = String(error?.message || '');
+        if (error?.code === '23503' || msg.includes('violates foreign key constraint')) {
+          blocked.push({ id: product.id, name: product.name });
+        } else {
+          throw error;
+        }
+      }
+    }
+
+    await logAudit({
+      module: 'Catalogue',
+      action: 'Bulk Delete Products (Permanent)',
+      recordId: deletedIds[0] ?? ids[0],
+      newData: { deleted: deletedIds.length, blocked: blocked.length, ids: deletedIds },
+    });
+    revalidatePath('/', 'page');
+    return NextResponse.json({ success: true, action, processedIds: deletedIds, blocked });
+  } catch (error: any) {
+    console.error('Bulk products error:', error);
+    return NextResponse.json({ error: error.message || 'Server error' }, { status: 500 });
+  }
+}
