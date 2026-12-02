@@ -106,6 +106,8 @@ export async function POST(req: NextRequest) {
       primary_image,
       images = [],
       overview,
+      what_in_box,
+      warranty_info,
       key_features = [],
       specs = [], // Array of { attribute_id, attribute_value }
       inventory = [], // Array of { branch_id, quantity }
@@ -274,8 +276,8 @@ export async function POST(req: NextRequest) {
         productId,
         overview || '',
         JSON.stringify(key_features),
-        'Product, manual, documentation',
-        warranty_period || 'Official Manufacturer Warranty'
+        what_in_box || 'Product, manual, documentation',
+        warranty_info || warranty_period || 'Official Manufacturer Warranty'
       ]
     );
 
