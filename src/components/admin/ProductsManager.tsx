@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { adminAlert } from '@/lib/admin-events';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Package,
   Plus,
@@ -105,6 +106,13 @@ function getMissingDetails(product: ProductItem): string[] {
 
 export default function ProductsManager({ initialProducts }: Props) {
   const [products, setProducts] = useState<ProductItem[]>(initialProducts);
+  const router = useRouter();
+  // Keep the list in sync when the server data is refreshed (e.g. after a
+  // product is restored from the archive box it belongs here again, and
+  // archived products never appear here).
+  useEffect(() => {
+    setProducts(initialProducts);
+  }, [initialProducts]);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchField, setSearchField] = useState<SearchFieldFilter>('all');
   const [highlightFilter, setHighlightFilter] = useState<HighlightFilter>('all');
@@ -373,9 +381,7 @@ export default function ProductsManager({ initialProducts }: Props) {
     setBulkWorking(true);
     try {
       const data = await runBulkAction('archive', ids, redirectTo);
-      setProducts(prev =>
-        prev.map(p => (data.processedIds.includes(p.id) ? { ...p, status: 'archived' } : p))
-      );
+      setProducts(prev => prev.filter(p => !data.processedIds.includes(p.id)));
       setSelectedIds(prev => prev.filter(id => !data.processedIds.includes(id)));
       setBlockedAfterDelete(prev => prev.filter(b => !data.processedIds.includes(b.id)));
       setShowBulkArchiveModal(false);
@@ -482,7 +488,7 @@ export default function ProductsManager({ initialProducts }: Props) {
       });
       if (!res.ok) throw new Error('Failed to restore product');
       setArchiveData(prev => ({ ...prev, archived: prev.archived.filter(p => p.id !== id) }));
-      setProducts(prev => prev.map(p => (p.id === id ? { ...p, status: 'published' } : p)));
+      router.refresh();
       showToast('Product restored and published again ✅');
     } catch (err: any) {
       alert('Error restoring product: ' + err.message);
@@ -529,8 +535,8 @@ export default function ProductsManager({ initialProducts }: Props) {
         const data = await runBulkAction('restore', chunk);
         processed.push(...data.processedIds);
       }
-      setProducts(prev => prev.map(p => (processed.includes(p.id) ? { ...p, status: 'published' } : p)));
       setArchiveSelectedIds([]);
+      router.refresh();
       showToast(`${processed.length} product(s) restored and published ✅`);
       loadArchiveData();
     } catch (err: any) {
@@ -1628,6 +1634,13 @@ export default function ProductsManager({ initialProducts }: Props) {
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => router.push(`/admin/products/${p.id}/edit`)}
+                          className="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                        >
+                          Edit
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleRestoreArchived(p.id)}
