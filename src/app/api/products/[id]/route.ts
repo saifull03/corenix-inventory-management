@@ -3,6 +3,8 @@ import { revalidatePath } from 'next/cache';
 import { query, queryOne } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { createRedirect, isValidRedirectTarget, removeRedirectForSlug, logDeletedProduct } from '@/lib/redirects';
+import { getCurrentUser } from '@/lib/auth';
+import { createProductDeleteRequest } from '@/lib/delete-requests';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -469,6 +471,28 @@ export async function DELETE(req: NextRequest, { params }: RouteContext) {
       redirectToRaw && isValidRedirectTarget(redirectToRaw, current.slug) ? redirectToRaw.trim() : null;
 
     if (permanent) {
+      // Permanent deletion is Super Admin only. Any other staff member's
+      // request is filed into the approvals system instead of deleting.
+      const currentUser = await getCurrentUser();
+      if (!currentUser) {
+        return NextResponse.json(
+          { error: 'You must be signed in as staff to delete a product permanently.' },
+          { status: 401 }
+        );
+      }
+      if ((currentUser as any).role_slug !== 'super-admin') {
+        const requestId = await createProductDeleteRequest(current, redirectTo, currentUser.id);
+        return NextResponse.json(
+          {
+            success: true,
+            approvalRequired: true,
+            requestId,
+            message: 'Permanent deletion needs Super Admin approval. A delete request has been sent.',
+          },
+          { status: 202 }
+        );
+      }
+
       // Hard delete. Child rows (images, specifications, descriptions, SEO,
       // inventory, serials, landing placements, relations) are removed by
       // ON DELETE CASCADE. Rows that must be preserved for business history

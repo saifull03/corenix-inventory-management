@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query, queryOne } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
+import { getCurrentUser } from '@/lib/auth';
+import { permanentlyDeleteProduct } from '@/lib/delete-requests';
 
 export async function GET() {
   try {
@@ -37,13 +39,25 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Request not found' }, { status: 404 });
     }
 
+    const reviewer = await getCurrentUser();
+    if (!reviewer) {
+      return NextResponse.json({ success: false, error: 'You must be signed in as staff to review requests.' }, { status: 401 });
+    }
+    // Product deletions may only be decided by the Super Admin.
+    if (cr.action_type === 'product_delete' && (reviewer as any).role_slug !== 'super-admin') {
+      return NextResponse.json(
+        { success: false, error: 'Only the Super Admin can approve or reject a product deletion.' },
+        { status: 403 }
+      );
+    }
+
     const newStatus = action === 'approve' ? 'approved' : 'rejected';
 
     await query(
       `UPDATE change_requests
-       SET status = ?, reviewed_by = 1, reviewed_at = NOW(), review_notes = ?
+       SET status = ?, reviewed_by = ?, reviewed_at = NOW(), review_notes = ?
        WHERE id = ?`,
-      [newStatus, reviewNotes || `Decision by Super Administrator: ${newStatus}`, id]
+      [newStatus, reviewer.id, reviewNotes || `Decision by Super Administrator: ${newStatus}`, id]
     );
 
     // If approved, apply the changes to the live tables!
@@ -58,6 +72,19 @@ export async function PATCH(req: NextRequest) {
             `UPDATE inventory SET quantity = ? WHERE product_id = ? AND branch_id = ?`,
             [newVal.quantity, cr.record_id, newVal.branch_id]
           );
+        } else if (cr.action_type === 'product_delete') {
+          // Execute the deletion: the product row is removed for good and
+          // only its URL redirect (if any) and the deletion log remain.
+          const result = await permanentlyDeleteProduct(cr.record_id, newVal.redirect_to || null);
+          if (result === 'blocked') {
+            await query(
+              `UPDATE change_requests SET review_notes = ? WHERE id = ?`,
+              [
+                'Approved, but this product has order/purchase history and cannot be deleted permanently. Archive it instead.',
+                id,
+              ]
+            );
+          }
         }
       } catch (applyErr) {
         console.error('Error applying change request:', applyErr);

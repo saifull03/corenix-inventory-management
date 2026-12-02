@@ -3,6 +3,8 @@ import { revalidatePath } from 'next/cache';
 import { query, queryOne } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { createRedirect, isValidRedirectTarget, logDeletedProduct } from '@/lib/redirects';
+import { getCurrentUser } from '@/lib/auth';
+import { createProductDeleteRequest } from '@/lib/delete-requests';
 
 // POST /api/products/bulk  { action: 'archive' | 'delete', ids: number[], redirectTo?: string }
 // Bulk actions for the admin product list multi-select.
@@ -54,6 +56,42 @@ export async function POST(req: NextRequest) {
       });
       revalidatePath('/', 'page');
       return NextResponse.json({ success: true, action, processedIds: ids, blocked: [] });
+    }
+
+    // Permanent deletion is Super Admin only. Other staff members file
+    // delete requests into the approvals system instead.
+    const currentUser = await getCurrentUser();
+    if (!currentUser) {
+      return NextResponse.json(
+        { error: 'You must be signed in as staff to delete products permanently.' },
+        { status: 401 }
+      );
+    }
+    if ((currentUser as any).role_slug !== 'super-admin') {
+      const requestedIds: number[] = [];
+      for (const productId of ids) {
+        const product = await queryOne<any>(
+          `SELECT id, name, slug, sku, status FROM products WHERE id = ?`,
+          [productId]
+        );
+        if (!product) continue;
+        const validRedirect =
+          redirectTo && isValidRedirectTarget(redirectTo, product.slug) ? redirectTo : null;
+        await createProductDeleteRequest(product, validRedirect, currentUser.id);
+        requestedIds.push(productId);
+      }
+      return NextResponse.json(
+        {
+          success: true,
+          action,
+          approvalRequired: true,
+          requestedIds,
+          processedIds: [],
+          blocked: [],
+          message: 'Delete requests sent to the Super Admin for approval.',
+        },
+        { status: 202 }
+      );
     }
 
     // Permanent delete, one by one so history-protected products are reported

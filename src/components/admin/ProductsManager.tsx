@@ -138,6 +138,7 @@ export default function ProductsManager({ initialProducts }: Props) {
   }>({ archived: [], deleted: [] });
   const [archiveLoading, setArchiveLoading] = useState(false);
   const [confirmDeleteArchivedId, setConfirmDeleteArchivedId] = useState<number | null>(null);
+  const [archiveSearch, setArchiveSearch] = useState('');
 
   // Extract unique categories & brands for dropdown filters
   const categoriesList = useMemo(() => {
@@ -349,7 +350,7 @@ export default function ProductsManager({ initialProducts }: Props) {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Bulk action failed');
-    return data as { processedIds: number[]; blocked: { id: number; name: string }[] };
+    return data as { processedIds: number[]; blocked: { id: number; name: string }[]; approvalRequired?: boolean; requestedIds?: number[] };
   };
 
   const bulkRedirectTarget = (): string => {
@@ -389,6 +390,17 @@ export default function ProductsManager({ initialProducts }: Props) {
     setBulkWorking(true);
     try {
       const data = await runBulkAction('delete', selectedIds, bulkRedirectTarget() || undefined);
+      if (data.approvalRequired) {
+        setSelectedIds([]);
+        setShowBulkDeleteModal(false);
+        resetRedirectPicker();
+        adminAlert({
+          type: 'warning',
+          title: 'Delete requests sent',
+          message: 'Only the Super Admin can delete permanently — the requests are waiting under Approvals.',
+        });
+        return;
+      }
       setProducts(prev => prev.filter(p => !data.processedIds.includes(p.id)));
       setSelectedIds([]);
       setShowBulkDeleteModal(false);
@@ -452,6 +464,7 @@ export default function ProductsManager({ initialProducts }: Props) {
   const openArchiveViewer = () => {
     setShowArchiveModal(true);
     setConfirmDeleteArchivedId(null);
+    setArchiveSearch('');
     loadArchiveData();
   };
 
@@ -477,6 +490,14 @@ export default function ProductsManager({ initialProducts }: Props) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to delete product');
       setConfirmDeleteArchivedId(null);
+      if (data.approvalRequired) {
+        adminAlert({
+          type: 'warning',
+          title: 'Delete request sent',
+          message: 'Only the Super Admin can delete permanently — the request is waiting under Approvals.',
+        });
+        return;
+      }
       showToast('Product deleted permanently ✅');
       loadArchiveData();
       setProducts(prev => prev.filter(p => p.id !== id));
@@ -492,6 +513,15 @@ export default function ProductsManager({ initialProducts }: Props) {
       ? '—'
       : d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   };
+
+  const archiveQuery = archiveSearch.trim().toLowerCase();
+  const archiveMatches = (p: any) =>
+    !archiveQuery ||
+    (p.name || '').toLowerCase().includes(archiveQuery) ||
+    (p.sku || '').toLowerCase().includes(archiveQuery) ||
+    (p.slug || '').toLowerCase().includes(archiveQuery);
+  const filteredArchived = archiveData.archived.filter(archiveMatches);
+  const filteredDeleted = archiveData.deleted.filter(archiveMatches);
 
   // Shared redirect-target picker used by the bulk delete & archive modals
   const renderRedirectPicker = () => (
@@ -1404,18 +1434,40 @@ export default function ProductsManager({ initialProducts }: Props) {
               </button>
             </div>
 
+            {/* Search */}
+            <div className="relative">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={archiveSearch}
+                onChange={e => setArchiveSearch(e.target.value)}
+                placeholder="Search by product name, SKU or URL slug..."
+                className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-950/60 pl-9 pr-9 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-brand-500"
+              />
+              {archiveSearch && (
+                <button
+                  type="button"
+                  onClick={() => setArchiveSearch('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  aria-label="Clear search"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
             <div className="overflow-y-auto space-y-2 pr-1">
               {archiveLoading ? (
                 <div className="flex items-center justify-center py-10">
                   <Loader2 className="w-6 h-6 animate-spin text-brand-500" />
                 </div>
               ) : archiveTab === 'archived' ? (
-                archiveData.archived.length === 0 ? (
+                filteredArchived.length === 0 ? (
                   <p className="text-xs text-slate-500 dark:text-slate-400 text-center py-10">
-                    No archived products right now.
+                    {archiveQuery ? 'No archived products match your search.' : 'No archived products right now.'}
                   </p>
                 ) : (
-                  archiveData.archived.map(p => (
+                  filteredArchived.map(p => (
                     <div
                       key={p.id}
                       className="flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950/50 px-3.5 py-2.5"
@@ -1465,12 +1517,14 @@ export default function ProductsManager({ initialProducts }: Props) {
                     </div>
                   ))
                 )
-              ) : archiveData.deleted.length === 0 ? (
+              ) : filteredDeleted.length === 0 ? (
                 <p className="text-xs text-slate-500 dark:text-slate-400 text-center py-10">
-                  No permanently deleted products recorded yet. Deletions from now on will appear here.
+                  {archiveQuery
+                    ? 'No deleted products match your search.'
+                    : 'No permanently deleted products recorded yet. Deletions from now on will appear here.'}
                 </p>
               ) : (
-                archiveData.deleted.map((p, i) => (
+                filteredDeleted.map((p, i) => (
                   <div
                     key={`${p.slug}-${i}`}
                     className="flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950/50 px-3.5 py-2.5"

@@ -603,6 +603,14 @@ export default function EditProductPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to delete product');
       setShowDeleteModal(false);
+      if ((data as any).approvalRequired) {
+        adminAlert({
+          type: 'warning',
+          title: 'Delete request sent',
+          message: 'Only the Super Admin can delete permanently — the request is waiting under Approvals.',
+        });
+        return;
+      }
       showToast(
         'success',
         data.redirectCreated

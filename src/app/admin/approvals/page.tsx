@@ -12,7 +12,8 @@ import {
   ArrowRight,
   User,
   Tag,
-  Warehouse
+  Warehouse,
+  Trash2
 } from 'lucide-react';
 
 export default function AdminApprovalsPage() {
@@ -227,6 +228,24 @@ export default function AdminApprovalsPage() {
                     {req.status}
                   </span>
                 </div>
+
+                {req.action_type === 'product_delete' && (
+                  <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
+                    <Trash2 className="w-4 h-4 mt-0.5 shrink-0" />
+                    <span>
+                      Approving <strong>permanently deletes {newVal.name || `product #${req.record_id}`}</strong> from
+                      the database. Only its URL redirect
+                      {newVal.redirect_to ? (
+                        <>
+                          {' '}→ <span className="font-mono">{newVal.redirect_to}</span>
+                        </>
+                      ) : (
+                        ''
+                      )}{' '}
+                      and the deletion log will remain.
+                    </span>
+                  </div>
+                )}
 
                 {/* Diff Viewer */}
                 <div className="my-4 p-4 rounded-2xl bg-slate-50 dark:bg-navy-950 border border-slate-100 dark:border-slate-800">
