@@ -11,6 +11,7 @@ interface MediaFolderItem {
   parent_id: number | null;
   file_count: number;
   child_count: number;
+  path?: string;
 }
 interface MediaFileItem {
   id: number;
@@ -19,6 +20,8 @@ interface MediaFileItem {
   size_bytes: number;
   width: number | null;
   height: number | null;
+  folder_id?: number | null;
+  folder_path?: string;
 }
 
 function formatSize(bytes: number) {
@@ -37,6 +40,8 @@ export default function MediaManager() {
   const [pages, setPages] = useState(1);
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
+  const [searchMode, setSearchMode] = useState(false);
+  const [searchFolders, setSearchFolders] = useState<MediaFolderItem[]>([]);
   const [searchInput, setSearchInput] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
@@ -54,7 +59,9 @@ export default function MediaManager() {
       const res = await fetch(`/api/admin/media?${params.toString()}`);
       const data = await res.json();
       if (data.success) {
-        setFolders(data.folders || []);
+        setSearchMode(Boolean(data.search_mode));
+        setSearchFolders(data.search_mode ? data.folders || [] : []);
+        setFolders(data.search_mode ? [] : data.folders || []);
         setFiles(data.files || []);
         setBreadcrumb(data.breadcrumb || []);
         setPages(data.pages || 1);
@@ -76,6 +83,7 @@ export default function MediaManager() {
     setPage(1);
     setSearch('');
     setSearchInput('');
+    setSearchMode(false);
   };
 
   const goUp = () => {
@@ -181,7 +189,15 @@ export default function MediaManager() {
         <div className="flex items-center ml-auto w-full sm:w-72">
           <input
             value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
+            onChange={(e) => {
+              const v = e.target.value;
+              setSearchInput(v);
+              window.clearTimeout((window as any).__mediaSearchTimer);
+              (window as any).__mediaSearchTimer = window.setTimeout(() => {
+                setSearch(v.trim());
+                setPage(1);
+              }, 400);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 setSearch(searchInput.trim());
@@ -218,7 +234,7 @@ export default function MediaManager() {
           </span>
         ))}
         <span className="ml-auto text-[11px]">
-          {folders.length} folders · {total} images
+          {searchMode ? `${searchFolders.length} folders · ${total} images found` : `${folders.length} folders · ${total} images`}
         </span>
       </div>
 
@@ -244,13 +260,20 @@ export default function MediaManager() {
 
       {/* Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4 min-h-[240px]">
-        {folders.map((f) => (
+        {searchMode && (
+          <p className="col-span-full text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Search results for “{search}” — click a folder to jump to it
+          </p>
+        )}
+        {(searchMode ? searchFolders : folders).map((f) => (
           <div key={f.id} className="relative text-center group">
             <button onClick={() => openFolder(f.id)} className="w-full cursor-pointer" title={`Open ${f.name}`}>
               <Folder className="w-16 h-16 mx-auto text-sky-500 fill-sky-400/70 group-hover:text-sky-600 transition-colors" strokeWidth={1} />
               <span className="block text-xs font-medium text-slate-700 dark:text-slate-200 truncate px-1">{f.name}</span>
               <span className="block text-[10px] text-slate-400">
-                {f.child_count > 0 ? `${f.child_count} folders` : ''} {f.file_count > 0 ? `${f.file_count} images` : ''} {f.child_count === 0 && f.file_count === 0 ? 'empty' : ''}
+                {searchMode && f.path
+                  ? f.path
+                  : `${f.child_count > 0 ? `${f.child_count} folders` : ''} ${f.file_count > 0 ? `${f.file_count} images` : ''} ${f.child_count === 0 && f.file_count === 0 ? 'empty' : ''}`}
               </span>
             </button>
             <input
@@ -269,7 +292,7 @@ export default function MediaManager() {
               <img src={`/api/media/${file.id}`} alt={file.filename} className="w-full h-20 object-contain rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" loading="lazy" />
               <span className="block text-[11px] font-medium text-slate-700 dark:text-slate-200 truncate px-1 mt-1">{file.filename}</span>
               <span className="block text-[10px] text-slate-400">
-                {file.width && file.height ? `${file.width}×${file.height} · ` : ''}{formatSize(file.size_bytes)}
+                {searchMode && file.folder_path ? `${file.folder_path} · ` : ''}{file.width && file.height ? `${file.width}×${file.height} · ` : ''}{formatSize(file.size_bytes)}
               </span>
             </a>
             <input
@@ -281,9 +304,9 @@ export default function MediaManager() {
             />
           </div>
         ))}
-        {!loading && folders.length === 0 && files.length === 0 && (
+        {!loading && folders.length === 0 && searchFolders.length === 0 && files.length === 0 && (
           <p className="col-span-full text-center text-xs text-slate-400 py-16">
-            This folder is empty. Upload an image or create a subfolder.
+            {searchMode ? 'No folders or images match your search.' : 'This folder is empty. Upload an image or create a subfolder.'}
           </p>
         )}
       </div>

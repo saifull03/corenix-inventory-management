@@ -44,8 +44,13 @@ export default function AdminOptionsPage() {
     if (!file || !target) return;
     setUploading(true);
     try {
-      const url = await fileToImageDataUrl(file, 400);
-      updateValue(target.groupKey, target.valueKey, { image_url: url });
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('folder', 'products');
+      const res = await fetch('/api/admin/upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Image upload failed.');
+      updateValue(target.groupKey, target.valueKey, { image_url: data.url });
       setMessage(null);
     } catch (e: any) {
       setMessage({ type: 'error', text: e.message || 'Image upload failed.' });

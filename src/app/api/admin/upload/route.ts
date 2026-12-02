@@ -1,6 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server';
 import sharp from 'sharp';
 import { getFolderBySlug, storeMediaFile } from '@/lib/media';
+import { query } from '@/lib/db';
+
+// If the requested folder is a category slug without its own media folder
+// (e.g. a level-3 brand category), walk up the category tree until a
+// folder exists, so the photo still lands in the right department folder.
+async function resolveFolder(slug: string) {
+  const direct = await getFolderBySlug(slug);
+  if (direct) return direct;
+  try {
+    const rows = await query<any[]>(
+      `WITH RECURSIVE chain AS (
+         SELECT id, slug, parent_id FROM categories WHERE slug = ?
+         UNION ALL
+         SELECT c.id, c.slug, c.parent_id FROM categories c JOIN chain ON c.id = chain.parent_id
+       ) SELECT slug FROM chain`,
+      [slug]
+    );
+    for (const r of rows || []) {
+      const f = await getFolderBySlug(r.slug);
+      if (f) return f;
+    }
+  } catch {
+    /* fall through */
+  }
+  return null;
+}
 
 // Uploads are stored in the Image Manager (database-backed media library),
 // organized into folders. The form field "folder" may be:
@@ -37,7 +63,7 @@ export async function POST(req: NextRequest) {
     // Resolve the target folder in the Image Manager
     const folderRaw = ((formData.get('folder') as string) || 'products').trim();
     const mapped = LEGACY_FOLDERS[folderRaw] || folderRaw;
-    const folder = (await getFolderBySlug(mapped)) || (await getFolderBySlug('products'));
+    const folder = (await resolveFolder(mapped)) || (await getFolderBySlug('products'));
     const width = mapped === 'banners' ? 1600 : mapped === 'brands' ? 400 : 1000;
 
     const bytes = Buffer.from(await file.arrayBuffer());

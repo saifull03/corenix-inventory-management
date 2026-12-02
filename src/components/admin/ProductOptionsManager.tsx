@@ -84,10 +84,12 @@ export interface ProductOptionsPayloadGroup {
 //   options right after the product itself is created. The interface is
 //   identical in both modes.
 export default function ProductOptionsManager({
+  folderSlug,
   productId,
   onPayloadChange,
 }: {
   productId?: number;
+  folderSlug?: string;
   onPayloadChange?: (payload: ProductOptionsPayloadGroup[]) => void;
 }) {
   const draftMode = productId === undefined;
@@ -112,8 +114,14 @@ export default function ProductOptionsManager({
     if (!file || !target) return;
     setUploading(true);
     try {
-      const url = await fileToImageDataUrl(file, 800);
-      updateRow(target.groupKey, target.label, { image_url: url });
+      // Store the image in the Image Manager (product's category folder)
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('folder', folderSlug || 'products');
+      const res = await fetch('/api/admin/upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Image upload failed.');
+      updateRow(target.groupKey, target.label, { image_url: data.url });
       setMessage(null);
     } catch (e: any) {
       setMessage({ type: 'error', text: e.message || 'Image upload failed.' });

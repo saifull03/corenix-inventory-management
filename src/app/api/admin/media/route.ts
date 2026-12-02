@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import sharp from 'sharp';
 import {
   listMedia,
+  searchMedia,
   folderBreadcrumb,
   createMediaFolder,
   deleteMediaFile,
@@ -20,8 +21,13 @@ export async function GET(req: NextRequest) {
     const folderId = folderParam ? Number(folderParam) : null;
     const search = (sp.get('search') || '').trim();
     const page = Number(sp.get('page') || 1);
+    if (search) {
+      // Jump search: look across every folder, not just the open one.
+      const results = await searchMedia(search, page);
+      return NextResponse.json({ success: true, search_mode: true, breadcrumb: [], ...results });
+    }
     const [listing, breadcrumb] = await Promise.all([
-      listMedia(folderId, search, page),
+      listMedia(folderId, '', page),
       folderBreadcrumb(folderId),
     ]);
     return NextResponse.json({ success: true, breadcrumb, ...listing });

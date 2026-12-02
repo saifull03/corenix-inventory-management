@@ -163,7 +163,7 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
     const fd = new FormData();
     fd.append('file', file);
     // Store the photo in the Image Manager, inside the selected category's folder
-    const catSlug = (categories || []).find((c: any) => c.id === formData.category_id)?.slug;
+    const catSlug = (categories || []).find((c: any) => String(c.id) === String(formData.category_id))?.slug;
     fd.append('folder', catSlug || 'products');
     try {
       const res = await fetch('/api/admin/upload', { method: 'POST', body: fd });
@@ -1119,7 +1119,7 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
                   <button
                     type="button"
                     onClick={() => setMediaPickerOpen(true)}
-                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs transition-colors w-fit"
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs transition-colors w-fit"
                   >
                     <Image className="w-3.5 h-3.5" />
                     Choose from Image Manager
@@ -1259,9 +1259,9 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
             7. Product Options &amp; Price Variations (Color / Switch / Type)
           </h3>
           {isEdit ? (
-            <ProductOptionsManager productId={productId} />
+            <ProductOptionsManager productId={productId} folderSlug={(categories || []).find((c: any) => String(c.id) === String(formData.category_id))?.slug} />
           ) : (
-            <ProductOptionsManager onPayloadChange={setDraftOptions} />
+            <ProductOptionsManager onPayloadChange={setDraftOptions} folderSlug={(categories || []).find((c: any) => String(c.id) === String(formData.category_id))?.slug} />
           )}
         </div>
 

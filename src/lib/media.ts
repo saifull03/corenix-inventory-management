@@ -138,3 +138,43 @@ export async function deleteMediaFolder(id: number): Promise<'deleted' | 'not_em
   await query(`DELETE FROM media_folders WHERE id = ?`, [id]);
   return 'deleted';
 }
+
+// Global jump search across the whole library: matching folders (with
+// their full path) and matching files (with their folder path), regardless
+// of the folder currently open.
+export async function searchMedia(search: string, page: number, perPage = 24) {
+  const like = `%${search}%`;
+  const folderRows = await query<any[]>(
+    `SELECT * FROM media_folders WHERE name ILIKE ? ORDER BY name ASC LIMIT 60`,
+    [like]
+  );
+  const allFolders = await query<any[]>(`SELECT id, name, parent_id FROM media_folders`);
+  const byId = new Map<number, any>((allFolders || []).map((f) => [f.id, f]));
+  const pathOf = (f: any): string => {
+    const parts = [f.name];
+    let cur = f;
+    while (cur.parent_id && byId.get(cur.parent_id)) {
+      cur = byId.get(cur.parent_id);
+      parts.unshift(cur.name);
+    }
+    return parts.join(' / ');
+  };
+  const folders = (folderRows || []).map((f) => ({ ...f, path: pathOf(f) }));
+
+  const countRows = await query<any[]>(`SELECT COUNT(*) AS c FROM media_files WHERE filename ILIKE ?`, [like]);
+  const total = Number(countRows?.[0]?.c || 0);
+  const pages = Math.max(1, Math.ceil(total / perPage));
+  const safePage = Math.min(Math.max(1, page), pages);
+  const fileRows = await query<any[]>(
+    `SELECT id, folder_id, filename, mime_type, size_bytes, width, height, created_at
+     FROM media_files WHERE filename ILIKE ?
+     ORDER BY id DESC LIMIT ${perPage} OFFSET ${(safePage - 1) * perPage}`,
+    [like]
+  );
+  const files = (fileRows || []).map((f) => ({
+    ...f,
+    folder_name: f.folder_id ? byId.get(f.folder_id)?.name || '' : '',
+    folder_path: f.folder_id && byId.get(f.folder_id) ? pathOf(byId.get(f.folder_id)) : 'Image Manager',
+  }));
+  return { folders, files, total, page: safePage, pages };
+}
