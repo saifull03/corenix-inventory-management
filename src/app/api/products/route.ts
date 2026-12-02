@@ -113,31 +113,38 @@ export async function POST(req: NextRequest) {
       focus_keyword,
     } = body;
 
-    // 0. Auto-resolve slug uniqueness to prevent duplicate key errors
-    let baseSlug = (slug || name || 'product')
+    // 0. Slug uniqueness — a duplicate product URL is rejected with a clear
+    // warning instead of silently saving under a different URL.
+    let finalSlug = (slug || name || 'product')
       .toLowerCase()
       .trim()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)+/g, '');
-    if (!baseSlug) baseSlug = 'product-' + Date.now().toString(36);
-    let finalSlug = baseSlug;
-    let slugCounter = 1;
-    while (true) {
-      const existing = await query<any[]>(`SELECT id FROM products WHERE slug = ? LIMIT 1`, [finalSlug]);
-      if (!existing || existing.length === 0) break;
-      slugCounter++;
-      finalSlug = `${baseSlug}-${slugCounter}`;
+    if (!finalSlug) finalSlug = 'product-' + Date.now().toString(36);
+    const slugOwner = await queryOne<any>(`SELECT id, name FROM products WHERE slug = ? LIMIT 1`, [finalSlug]);
+    if (slugOwner) {
+      return NextResponse.json(
+        {
+          error: `This product URL is already used by "${slugOwner.name}" (Product #${slugOwner.id}). Please change the URL slug and try again.`,
+          code: 'DUPLICATE_SLUG',
+          usedBy: { id: slugOwner.id, name: slugOwner.name },
+        },
+        { status: 409 }
+      );
     }
 
-    // 0b. Auto-resolve SKU uniqueness
-    let baseSku = (sku || `SKU-${Date.now().toString(36).toUpperCase()}`).trim();
-    let finalSku = baseSku;
-    let slugSkuCounter = 1;
-    while (true) {
-      const existing = await query<any[]>(`SELECT id FROM products WHERE sku = ? LIMIT 1`, [finalSku]);
-      if (!existing || existing.length === 0) break;
-      slugSkuCounter++;
-      finalSku = `${baseSku}-${slugSkuCounter}`;
+    // 0b. SKU uniqueness — same rule: warn and do not save.
+    let finalSku = (sku || `SKU-${Date.now().toString(36).toUpperCase()}`).trim();
+    const skuOwner = await queryOne<any>(`SELECT id, name FROM products WHERE sku = ? LIMIT 1`, [finalSku]);
+    if (skuOwner) {
+      return NextResponse.json(
+        {
+          error: `This SKU is already used by "${skuOwner.name}" (Product #${skuOwner.id}). Please change the SKU and try again.`,
+          code: 'DUPLICATE_SKU',
+          usedBy: { id: skuOwner.id, name: skuOwner.name },
+        },
+        { status: 409 }
+      );
     }
 
     const discountAmount = discount_price ? selling_price - discount_price : 0;
@@ -314,6 +321,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, productId, slug: finalSlug });
   } catch (error: any) {
     console.error('Create product error:', error);
+    const msg = String(error?.message || '');
+    if (error?.code === '23505' || msg.includes('duplicate key')) {
+      if (msg.includes('slug')) {
+        return NextResponse.json(
+          { error: 'This product URL is already used by another product. Please change the URL slug and try again.', code: 'DUPLICATE_SLUG' },
+          { status: 409 }
+        );
+      }
+      if (msg.includes('sku')) {
+        return NextResponse.json(
+          { error: 'This SKU is already used by another product. Please change the SKU and try again.', code: 'DUPLICATE_SKU' },
+          { status: 409 }
+        );
+      }
+    }
     return NextResponse.json({ error: error.message || 'Server error' }, { status: 500 });
   }
 }

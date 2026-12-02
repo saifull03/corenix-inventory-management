@@ -125,6 +125,41 @@ export async function PUT(req: NextRequest, { params }: RouteContext) {
     const discountAmount = discount_price ? Number(selling_price) - Number(discount_price) : 0;
     const discountPercent = discount_price && Number(selling_price) > 0 ? Math.round((discountAmount / Number(selling_price)) * 100) : 0;
 
+    // Duplicate URL / SKU guard — warn and do not save when another product
+    // already uses this product's URL slug or SKU.
+    if (slug) {
+      const slugOwner = await queryOne<any>(
+        `SELECT id, name FROM products WHERE slug = ? AND id != ? LIMIT 1`,
+        [slug, productId]
+      );
+      if (slugOwner) {
+        return NextResponse.json(
+          {
+            error: `This product URL is already used by "${slugOwner.name}" (Product #${slugOwner.id}). Please change the URL slug and try again.`,
+            code: 'DUPLICATE_SLUG',
+            usedBy: { id: slugOwner.id, name: slugOwner.name },
+          },
+          { status: 409 }
+        );
+      }
+    }
+    if (sku) {
+      const skuOwner = await queryOne<any>(
+        `SELECT id, name FROM products WHERE sku = ? AND id != ? LIMIT 1`,
+        [sku, productId]
+      );
+      if (skuOwner) {
+        return NextResponse.json(
+          {
+            error: `This SKU is already used by "${skuOwner.name}" (Product #${skuOwner.id}). Please change the SKU and try again.`,
+            code: 'DUPLICATE_SKU',
+            usedBy: { id: skuOwner.id, name: skuOwner.name },
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     // Handle PC Builder component assignment
     let finalIsPcBuilder = is_pc_builder ? 1 : 0;
     let finalPcComponent: string | null = null;
@@ -387,6 +422,21 @@ export async function PUT(req: NextRequest, { params }: RouteContext) {
     return NextResponse.json({ success: true, message: 'Product updated successfully' });
   } catch (error: any) {
     console.error('Update product error:', error);
+    const msg = String(error?.message || '');
+    if (error?.code === '23505' || msg.includes('duplicate key')) {
+      if (msg.includes('slug')) {
+        return NextResponse.json(
+          { error: 'This product URL is already used by another product. Please change the URL slug and try again.', code: 'DUPLICATE_SLUG' },
+          { status: 409 }
+        );
+      }
+      if (msg.includes('sku')) {
+        return NextResponse.json(
+          { error: 'This SKU is already used by another product. Please change the SKU and try again.', code: 'DUPLICATE_SKU' },
+          { status: 409 }
+        );
+      }
+    }
     return NextResponse.json({ error: error.message || 'Server error' }, { status: 500 });
   }
 }

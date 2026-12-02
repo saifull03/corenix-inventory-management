@@ -68,6 +68,8 @@ export default function CreateProductPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [slugError, setSlugError] = useState('');
+  const [skuError, setSkuError] = useState('');
 
   // Categories & Brands for dropdowns
   const [categories, setCategories] = useState<any[]>([]);
@@ -236,6 +238,40 @@ export default function CreateProductPage() {
     });
   };
 
+  // Duplicate URL / SKU live check — warns while typing and blocks saving
+  const checkUniqueValue = async (type: 'slug' | 'sku', value: string): Promise<string> => {
+    const v = (value || '').trim();
+    if (!v) return '';
+    try {
+      const res = await fetch(`/api/products/check-unique?type=${type}&value=${encodeURIComponent(v)}`);
+      const data = await res.json();
+      if (data && data.available === false && data.usedBy) {
+        return type === 'slug'
+          ? `This URL is already used by "${data.usedBy.name}" (Product #${data.usedBy.id}). Please change the URL — the product will not be saved with a duplicate URL.`
+          : `This SKU is already used by "${data.usedBy.name}" (Product #${data.usedBy.id}). Please change the SKU — the product will not be saved with a duplicate SKU.`;
+      }
+    } catch {
+      // Network hiccup: the server still enforces uniqueness on save.
+    }
+    return '';
+  };
+
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      setSlugError(await checkUniqueValue('slug', formData.slug));
+    }, 600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formData.slug]);
+
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      setSkuError(await checkUniqueValue('sku', formData.sku));
+    }, 600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formData.sku]);
+
   const pCost = Number(formData.purchase_cost) || 0;
   const pSell = Number(formData.discount_price || formData.selling_price) || 0;
   const pRegular = Number(formData.selling_price) || 0;
@@ -243,6 +279,19 @@ export default function CreateProductPage() {
   const calculatedMargin = pRegular > 0 ? ((calculatedProfit / pRegular) * 100).toFixed(1) : '0.0';
 
   const handleSubmit = async () => {
+    // Final duplicate check before saving (covers values the debounce has not verified yet)
+    const slugErr = slugError || (await checkUniqueValue('slug', formData.slug));
+    if (slugErr) {
+      setSlugError(slugErr);
+      alert(slugErr);
+      return;
+    }
+    const skuErr = skuError || (await checkUniqueValue('sku', formData.sku));
+    if (skuErr) {
+      setSkuError(skuErr);
+      alert(skuErr);
+      return;
+    }
     setIsSubmitting(true);
     try {
       // Build dynamic specs array from official template fields & custom rows
@@ -405,8 +454,11 @@ export default function CreateProductPage() {
                   value={formData.slug}
                   onChange={(e) => handleChange('slug', e.target.value)}
                   placeholder="e.g. gigabyte-x870-aorus-elite-wifi7"
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-cyan-300 font-mono text-xs focus:outline-none focus:border-brand-500"
+                  className={`w-full bg-slate-800 border rounded-xl px-3.5 py-2.5 text-cyan-300 font-mono text-xs focus:outline-none ${slugError ? 'border-rose-500 focus:border-rose-500' : 'border-slate-700 focus:border-brand-500'}`}
                 />
+                {slugError && (
+                  <p className="mt-1.5 text-[11px] font-semibold text-rose-400 leading-relaxed">⚠ {slugError}</p>
+                )}
               </div>
 
               <div>
@@ -416,8 +468,11 @@ export default function CreateProductPage() {
                   value={formData.sku}
                   onChange={(e) => handleChange('sku', e.target.value)}
                   placeholder="e.g. GPU-MSI-5070-TRIO"
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white font-mono text-xs focus:outline-none focus:border-brand-500 placeholder:text-slate-600"
+                  className={`w-full bg-slate-800 border rounded-xl px-3.5 py-2.5 text-white font-mono text-xs focus:outline-none placeholder:text-slate-600 ${skuError ? 'border-rose-500 focus:border-rose-500' : 'border-slate-700 focus:border-brand-500'}`}
                 />
+                {skuError && (
+                  <p className="mt-1.5 text-[11px] font-semibold text-rose-400 leading-relaxed">⚠ {skuError}</p>
+                )}
               </div>
 
               <div>
@@ -1548,7 +1603,7 @@ export default function CreateProductPage() {
 
             <button
               onClick={handleSubmit}
-              disabled={isSubmitting}
+              disabled={isSubmitting || !!slugError || !!skuError}
               className="px-8 py-3.5 rounded-xl bg-brand-500 hover:bg-brand-400 text-navy-950 font-black text-sm shadow-xl shadow-cyan-500/20 transition-all hover:scale-105 disabled:opacity-50"
             >
               {isSubmitting ? 'Publishing Hardware...' : 'Publish Product to Live Catalogue'}
