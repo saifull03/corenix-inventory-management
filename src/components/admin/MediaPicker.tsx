@@ -1,16 +1,18 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { X, Folder, ChevronRight, Home, Upload } from 'lucide-react';
+import { X, Folder, ChevronRight, Home, Upload, Search } from 'lucide-react';
 
 interface FolderItem {
   id: number;
   name: string;
   parent_id: number | null;
+  path?: string;
 }
 interface FileItem {
   id: number;
   filename: string;
+  folder_path?: string;
 }
 
 // Compact Image Manager picker used inside the product form: browse the
@@ -30,13 +32,17 @@ export default function MediaPicker({
   const [folders, setFolders] = useState<FolderItem[]>([]);
   const [files, setFiles] = useState<FileItem[]>([]);
   const [page, setPage] = useState(1);
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const searchMode = search.length > 0;
   const [pages, setPages] = useState(1);
   const uploadRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     if (!open) return;
     const params = new URLSearchParams();
-    if (folderId) params.set('folder_id', String(folderId));
+    if (search) params.set('search', search);
+    else if (folderId) params.set('folder_id', String(folderId));
     params.set('page', String(page));
     try {
       const res = await fetch(`/api/admin/media?${params.toString()}`);
@@ -50,7 +56,7 @@ export default function MediaPicker({
     } catch {
       /* ignore */
     }
-  }, [open, folderId, page]);
+  }, [open, folderId, page, search]);
 
   useEffect(() => {
     void load();
@@ -61,6 +67,8 @@ export default function MediaPicker({
   const openFolder = (id: number | null) => {
     setFolderId(id);
     setPage(1);
+    setSearch('');
+    setSearchInput('');
   };
 
   const handleUpload = async (fileList: FileList | null) => {
@@ -105,11 +113,42 @@ export default function MediaPicker({
           </div>
         </div>
 
+        <div className="flex items-center gap-2 mb-3">
+          <div className="relative flex-1">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              value={searchInput}
+              onChange={(e) => {
+                const v = e.target.value;
+                setSearchInput(v);
+                window.clearTimeout((window as any).__pickerSearchTimer);
+                (window as any).__pickerSearchTimer = window.setTimeout(() => {
+                  setSearch(v.trim());
+                  setPage(1);
+                }, 400);
+              }}
+              placeholder="Search all folders and images… (try a product name)"
+              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg pl-8 pr-8 py-2 text-xs bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={() => openFolder(folderId)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                title="Clear search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+
         <div className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 flex-wrap mb-3">
           <button type="button" onClick={() => openFolder(null)} className="flex items-center gap-1 font-semibold hover:text-sky-600 cursor-pointer">
             <Home className="w-3 h-3" /> Image Manager
           </button>
-          {breadcrumb.map((f) => (
+          {searchMode && <span className="font-semibold text-sky-600">Search results for “{search}” — click a folder to jump to it, or an image to use it</span>}
+          {!searchMode && breadcrumb.map((f) => (
             <span key={f.id} className="flex items-center gap-1">
               <ChevronRight className="w-3 h-3" />
               <button type="button" onClick={() => openFolder(f.id)} className="font-semibold hover:text-sky-600 cursor-pointer">
@@ -124,6 +163,7 @@ export default function MediaPicker({
             <button key={f.id} type="button" onClick={() => openFolder(f.id)} className="text-center cursor-pointer group">
               <Folder className="w-12 h-12 mx-auto text-sky-500 fill-sky-400/70 group-hover:text-sky-600" strokeWidth={1} />
               <span className="block text-[11px] font-medium text-slate-700 dark:text-slate-200 truncate">{f.name}</span>
+              {searchMode && f.path && <span className="block text-[9px] text-slate-400 truncate">{f.path}</span>}
             </button>
           ))}
           {files.map((file) => (
@@ -140,10 +180,11 @@ export default function MediaPicker({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`/api/media/${file.id}`} alt={file.filename} className="w-full h-16 object-contain rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 group-hover:border-sky-500" loading="lazy" />
               <span className="block text-[10px] text-slate-500 truncate mt-0.5">{file.filename}</span>
+              {searchMode && file.folder_path && <span className="block text-[9px] text-slate-400 truncate">{file.folder_path}</span>}
             </button>
           ))}
           {folders.length === 0 && files.length === 0 && (
-            <p className="col-span-full text-center text-[11px] text-slate-400 py-10">This folder is empty — upload a photo to store it here.</p>
+            <p className="col-span-full text-center text-[11px] text-slate-400 py-10">{searchMode ? 'No folders or images match your search.' : 'This folder is empty — upload a photo to store it here.'}</p>
           )}
         </div>
 
