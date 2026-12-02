@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useSiteName } from '@/components/SiteNameProvider';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard,
@@ -30,7 +31,7 @@ import {
   Cpu,
   X,
   PanelLeftClose,
-  MessageSquareWarning, Star } from 'lucide-react';
+  MessageSquareWarning, Star, Settings } from 'lucide-react';
 import { useAdminSidebar } from './AdminSidebarContext';
 
 interface MenuItemDef {
@@ -53,6 +54,7 @@ const rawMenuItems: MenuItemDef[] = [
   { label: 'Brands', href: '/admin/brands', icon: Tag },
   { label: 'Product Options', href: '/admin/options', icon: SlidersHorizontal },
   { label: 'Product Reviews', href: '/admin/reviews', icon: Star },
+  { label: 'Site Settings', href: '/admin/settings', icon: Settings },
   { label: 'Dynamic Attributes', href: '/admin/attributes', icon: Sliders },
   { label: 'Multi-Branch Inventory', href: '/admin/inventory', icon: Warehouse },
   { label: 'Stock Transfer', href: '/admin/inventory/transfer', icon: ArrowRightLeft, indent: true },
@@ -77,6 +79,7 @@ const rawMenuItems: MenuItemDef[] = [
 ];
 
 export default function AdminSidebar() {
+  const siteName = useSiteName();
   const pathname = usePathname();
   const { isCollapsed, isMobileOpen, setIsMobileOpen, toggleSidebar } = useAdminSidebar();
   const [menuSearch, setMenuSearch] = useState('');
@@ -181,7 +184,7 @@ export default function AdminSidebar() {
           <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/50 dark:bg-navy-950/40">
             <Link href="/admin" onClick={handleLinkClick} className="flex items-center gap-2 min-w-0 group">
               <span className="text-2xl font-black tracking-tight text-slate-950 dark:text-white group-hover:scale-105 transition-transform">
-                CORENIX
+                {siteName}
               </span>
               <span className="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 dark:bg-sky-950/80 dark:text-cyan-300 border border-sky-200 dark:border-sky-800 tracking-wider">
                 Hub

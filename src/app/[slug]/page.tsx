@@ -8,12 +8,14 @@ import { query, queryOne } from '@/lib/db';
 import { SeoLandingPage, Product } from '@/lib/types';
 import { HelpCircle, ArrowRight } from 'lucide-react';
 import type { Metadata } from 'next';
+import { getSiteName } from '@/lib/site-settings';
 
 interface Props {
   params: Promise<{ slug: string }>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const siteName = await getSiteName();
   const { slug } = await params;
 
   // Check SEO landing pages
@@ -43,15 +45,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   if (cmsPage) {
     return {
-      title: cmsPage.meta_title || `${cmsPage.title} | CORENIX`,
-      description: cmsPage.meta_desc || `Information regarding ${cmsPage.title} at CORENIX Bangladesh.`,
+      title: cmsPage.meta_title || `${cmsPage.title} | ${siteName}`,
+      description: cmsPage.meta_desc || `Information regarding ${cmsPage.title} at ${siteName} Bangladesh.`,
     };
   }
 
-  return { title: 'Page Not Found | CORENIX' };
+  return { title: `Page Not Found | ${siteName}` };
 }
 
 export default async function DynamicSlugPage({ params }: Props) {
+  const siteName = await getSiteName();
   const { slug } = await params;
 
   // 1. Try SEO Landing Page
@@ -120,10 +123,10 @@ export default async function DynamicSlugPage({ params }: Props) {
           {/* Long SEO Content */}
           <div className="p-8 rounded-3xl bg-white dark:bg-navy-900/60 border border-slate-200/80 dark:border-slate-800 space-y-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed shadow-xs">
             <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-              Why Buy {seoPage.h1} from CORENIX?
+              Why Buy {seoPage.h1} from {siteName}?
             </h3>
             <p>
-              At CORENIX, we maintain zero grey-market policy. Every component is backed by verifiable manufacturer serial numbers and supported by our dual-branch showrooms in Uttara and Dhanmondi. Enjoy rapid dispatch across Bangladesh and expert custom rig consultation.
+              At {siteName}, we maintain zero grey-market policy. Every component is backed by verifiable manufacturer serial numbers and supported by our dual-branch showrooms in Uttara and Dhanmondi. Enjoy rapid dispatch across Bangladesh and expert custom rig consultation.
             </p>
           </div>
         </main>

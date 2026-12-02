@@ -8,7 +8,8 @@ import { query, queryOne } from '@/lib/db';
 import { Brand, Product, Category } from '@/lib/types';
 import { Globe, ArrowRight, ShieldCheck, ArrowUpDown } from 'lucide-react';
 import type { Metadata } from 'next';
-import { SITE_URL, SITE_NAME, absoluteUrl, DEFAULT_OG_IMAGE } from '@/lib/site';
+import { SITE_URL, absoluteUrl, DEFAULT_OG_IMAGE } from '@/lib/site';
+import { getSiteName } from '@/lib/site-settings';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -17,6 +18,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
+  const siteName = await getSiteName();
   const brand = await queryOne<Brand>(
     `SELECT name, slug, description, short_desc, meta_title, meta_desc, canonical_url, og_title, og_desc, og_image, banner, logo
      FROM brands WHERE slug = ?`,
@@ -24,11 +26,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 
   if (!brand) {
-    return { title: 'Brand Not Found | CORENIX' };
+    return { title: `Brand Not Found | ${siteName}` };
   }
 
-  const title = brand.meta_title || `${brand.name} Price in Bangladesh | Official CORENIX`;
-  const description = brand.meta_desc || `Buy genuine ${brand.name} products in Bangladesh at CORENIX. Official warranty and multi-branch availability.`;
+  const title = brand.meta_title || `${brand.name} Price in Bangladesh | Official ${siteName}`;
+  const description = brand.meta_desc || `Buy genuine ${brand.name} products in Bangladesh at ${siteName}. Official warranty and multi-branch availability.`;
 
   const pageUrl = `${SITE_URL}/brand/${brand.slug}`;
   const ogImage = (brand as any).og_image || (brand as any).banner || (brand as any).logo || DEFAULT_OG_IMAGE;
@@ -40,7 +42,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: brand.og_title || title,
       description: brand.og_desc || description,
       url: pageUrl,
-      siteName: SITE_NAME,
+      siteName,
       type: 'website',
       images: [{ url: absoluteUrl(ogImage), alt: `${brand.name} Price in Bangladesh` }],
     },
@@ -55,6 +57,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function BrandPage({ params, searchParams }: Props) {
   const { slug } = await params;
+  const siteName = await getSiteName();
   const sParams = await searchParams;
 
   // 1. Fetch Brand
@@ -134,7 +137,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
             </h1>
 
             <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              {brand.description || `Explore authentic ${brand.name} computing products with official manufacturer warranties, verified serials, and multi-branch support across CORENIX showrooms.`}
+              {brand.description || `Explore authentic ${brand.name} computing products with official manufacturer warranties, verified serials, and multi-branch support across {siteName} showrooms.`}
             </p>
 
             <div className="flex items-center gap-4 pt-2 text-xs flex-wrap">

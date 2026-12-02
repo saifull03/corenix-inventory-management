@@ -12,7 +12,8 @@ import ProductPriceWithOptions from '@/components/products/ProductPriceWithOptio
 import { getProductOptions } from '@/lib/product-options';
 import ProductReviews from '@/components/products/ProductReviews';
 import { getApprovedReviews, getReviewSummary } from '@/lib/reviews';
-import { SITE_URL, SITE_NAME, absoluteUrl } from '@/lib/site';
+import { SITE_URL, absoluteUrl } from '@/lib/site';
+import { getSiteName } from '@/lib/site-settings';
 import { query, queryOne } from '@/lib/db';
 import { Product, ProductSpecification, ProductInventory } from '@/lib/types';
 import {
@@ -37,6 +38,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
+  const siteName = await getSiteName();
   const product = await queryOne<any>(
     `SELECT p.name, p.slug, b.name as brand_name,
             ps.meta_title, ps.meta_desc, ps.canonical_url, ps.og_title, ps.og_desc, ps.og_image,
@@ -49,11 +51,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 
   if (!product) {
-    return { title: 'Product Not Found | CORENIX' };
+    return { title: `Product Not Found | ${siteName}` };
   }
 
-  const title = product.meta_title || `${product.name} Price in Bangladesh | CORENIX`;
-  const description = product.meta_desc || `Buy ${product.name} from ${product.brand_name} at CORENIX. Official warranty and multi-branch stock.`;
+  const title = product.meta_title || `${product.name} Price in Bangladesh | ${siteName}`;
+  const description = product.meta_desc || `Buy ${product.name} from ${product.brand_name} at ${siteName}. Official warranty and multi-branch stock.`;
 
   const pageUrl = `${SITE_URL}/product/${product.slug}`;
   const ogImage = product.og_image || product.primary_image;
@@ -66,7 +68,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: product.og_title || title,
       description: product.og_desc || description,
       url: pageUrl,
-      siteName: SITE_NAME,
+      siteName,
       type: 'website',
       ...(ogImage ? { images: [{ url: absoluteUrl(ogImage), alt: product.name }] } : {}),
     },
@@ -81,6 +83,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ProductDetailPage({ params }: Props) {
   const { slug } = await params;
+  const siteName = await getSiteName();
 
   // 1. Fetch main product
   const product = await queryOne<Product>(
@@ -225,7 +228,7 @@ export default async function ProductDetailPage({ params }: Props) {
           price: currentPrice,
           availability: totalAvailableStock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
           itemCondition: 'https://schema.org/NewCondition',
-          seller: { '@type': 'Organization', name: SITE_NAME },
+          seller: { '@type': 'Organization', name: siteName },
         },
         ...(reviewSummary.count > 0
           ? {
@@ -476,7 +479,7 @@ export default async function ProductDetailPage({ params }: Props) {
                   Warranty &amp; Service
                 </h3>
                 <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {product.warranty_period}. Serviced at CORENIX RMA Hub or authorized distributor centers.
+                  {product.warranty_period}. Serviced at {siteName} RMA Hub or authorized distributor centers.
                 </p>
               </div>
             </div>

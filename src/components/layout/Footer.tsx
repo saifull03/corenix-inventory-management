@@ -1,8 +1,12 @@
+'use client';
+
 import React from 'react';
+import { useSiteName } from '@/components/SiteNameProvider';
 import Link from 'next/link';
 import { ShieldCheck, MapPin, Phone, Mail, Clock, CreditCard, Award, Truck } from 'lucide-react';
 
 export default function Footer() {
+  const siteName = useSiteName();
   return (
     <footer className="bg-slate-950 border-t border-slate-800 text-slate-300 text-sm mt-20 transition-colors">
       {/* Value Proposition Highlights */}
@@ -56,11 +60,11 @@ export default function Footer() {
         <div className="space-y-4">
           <Link href="/" className="inline-block group">
             <span className="text-2xl font-black tracking-tight text-slate-950 dark:text-white group-hover:scale-105 transition-transform inline-block">
-              CORENIX
+              {siteName}
             </span>
           </Link>
           <p className="text-xs text-slate-400 leading-relaxed">
-            CORENIX is Bangladesh&apos;s state-of-the-art enterprise computing and enthusiast hardware destination. Complete database-driven retail, inventory, POS, and custom PC engineering.
+            {siteName} is Bangladesh&apos;s state-of-the-art enterprise computing and enthusiast hardware destination. Complete database-driven retail, inventory, POS, and custom PC engineering.
           </p>
           <div className="space-y-1.5 text-xs">
             <div className="flex items-center gap-2 text-slate-300">
@@ -117,7 +121,7 @@ export default function Footer() {
             Help & Enterprise
           </h4>
           <ul className="space-y-2 text-xs">
-            <li><Link href="/about" className="hover:text-sky-600 dark:hover:text-white transition-colors">About CORENIX</Link></li>
+            <li><Link href="/about" className="hover:text-sky-600 dark:hover:text-white transition-colors">About {siteName}</Link></li>
             <li><Link href="/pc-builder" className="hover:text-sky-600 dark:hover:text-white transition-colors">PC Compatibility Builder</Link></li>
             <li><Link href="/ups-calculator" className="hover:text-sky-600 dark:hover:text-white transition-colors font-semibold text-sky-600 dark:text-cyan-400">UPS & Power Station Calculator</Link></li>
             <li><Link href="/emi-calculator" className="hover:text-sky-600 dark:hover:text-white transition-colors font-semibold text-purple-600 dark:text-purple-400">Credit Card EMI Calculator</Link></li>
@@ -173,7 +177,7 @@ export default function Footer() {
       {/* Bottom Bar: Copyright & Payment Badges */}
       <div className="border-t border-slate-800 bg-black/20 px-4 py-4 text-xs text-slate-400">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p>© {new Date().getFullYear()} CORENIX Technologies Ltd. All Rights Reserved. Enterprise Architecture.</p>
+          <p>© {new Date().getFullYear()} {siteName} Technologies Ltd. All Rights Reserved. Enterprise Architecture.</p>
           <div className="flex items-center gap-2 text-slate-400 font-semibold text-[11px] flex-wrap">
             <span>Supported Payments:</span>
             <span className="px-2 py-0.5 rounded-md bg-pink-50 text-pink-700 border border-pink-200 dark:bg-pink-950 dark:text-pink-300 dark:border-pink-800">bKash</span>

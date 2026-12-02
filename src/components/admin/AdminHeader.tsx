@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useSiteName } from '@/components/SiteNameProvider';
 import { useRouter } from 'next/navigation';
 import { Building2, Bell, Receipt, User, ShieldCheck, LogOut, ExternalLink, Menu } from 'lucide-react';
 import NotificationDropdown from './NotificationDropdown';
@@ -14,6 +15,7 @@ import {
 } from '@/components/ui/radix';
 
 export default function AdminHeader() {
+  const siteName = useSiteName();
   const router = useRouter();
   const { toggleSidebar, isCollapsed } = useAdminSidebar();
   const [activeBranch, setActiveBranch] = useState('all');
@@ -64,7 +66,7 @@ export default function AdminHeader() {
         {/* Mobile Header Brand Display (when sidebar is closed) */}
         <div className="flex lg:hidden items-center min-w-0">
           <span className="text-xl font-black tracking-tight text-slate-950 dark:text-white">
-            CORENIX
+            {siteName}
           </span>
         </div>
 

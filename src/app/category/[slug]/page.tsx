@@ -8,7 +8,8 @@ import { query, queryOne } from '@/lib/db';
 import { Category, Product, Brand } from '@/lib/types';
 import { Filter, SlidersHorizontal, ArrowUpDown, ChevronRight, HelpCircle } from 'lucide-react';
 import type { Metadata } from 'next';
-import { SITE_URL, SITE_NAME, absoluteUrl, DEFAULT_OG_IMAGE } from '@/lib/site';
+import { SITE_URL, absoluteUrl, DEFAULT_OG_IMAGE } from '@/lib/site';
+import { getSiteName } from '@/lib/site-settings';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -17,6 +18,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
+  const siteName = await getSiteName();
   const category = await queryOne<Category>(
     `SELECT name, slug, h1, meta_title, meta_desc, focus_keyword, canonical_url, og_title, og_desc, og_image, banner, image
      FROM categories WHERE slug = ?`,
@@ -24,11 +26,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 
   if (!category) {
-    return { title: 'Category Not Found | CORENIX' };
+    return { title: `Category Not Found | ${siteName}` };
   }
 
-  const title = category.meta_title || `${category.name} Price in Bangladesh 2026 | CORENIX`;
-  const description = category.meta_desc || `Buy ${category.name} in Bangladesh with official manufacturer warranty at CORENIX. Check price, specs & availability.`;
+  const title = category.meta_title || `${category.name} Price in Bangladesh 2026 | ${siteName}`;
+  const description = category.meta_desc || `Buy ${category.name} in Bangladesh with official manufacturer warranty at ${siteName}. Check price, specs & availability.`;
   const pageUrl = `${SITE_URL}/category/${category.slug}`;
   const ogImage = (category as any).og_image || (category as any).banner || (category as any).image || DEFAULT_OG_IMAGE;
 
@@ -40,7 +42,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: category.og_title || title,
       description: category.og_desc || description,
       url: pageUrl,
-      siteName: SITE_NAME,
+      siteName,
       type: 'website',
       images: [{ url: absoluteUrl(ogImage), alt: `${category.name} Price in Bangladesh` }],
     },
@@ -55,6 +57,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function CategoryPage({ params, searchParams }: Props) {
   const { slug } = await params;
+  const siteName = await getSiteName();
   const sParams = await searchParams;
 
   // 1. Fetch Category
@@ -361,7 +364,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
             <h2 className="text-xl font-bold text-slate-900 dark:text-white">{category.name} Price in Bangladesh</h2>
             {pricedProducts.length > 0 && (
               <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                CORENIX currently lists {products.length} {category.name} product{products.length === 1 ? '' : 's'}
+                {siteName} currently lists {products.length} {category.name} product{products.length === 1 ? '' : 's'}
                 {availableBrands.length > 0 && <> from {availableBrands.map((b) => b.name).join(', ')}</>},
                 with prices from ৳{priceMin.toLocaleString()} to ৳{priceMax.toLocaleString()}. Every product carries its
                 official warranty as listed on the product page, and live stock is shown per branch before you order.

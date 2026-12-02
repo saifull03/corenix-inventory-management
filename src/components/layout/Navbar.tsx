@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { useSiteName } from '@/components/SiteNameProvider';
 import { useRouter } from 'next/navigation';
 import {
   Search,
@@ -22,6 +23,7 @@ import { MEGA_CATEGORIES } from '@/lib/categories-data';
 import { useCart } from '@/context/CartContext';
 
 export default function Navbar() {
+  const siteName = useSiteName();
   const router = useRouter();
   const { cartCount } = useCart();
   const [searchQuery, setSearchQuery] = useState('');
@@ -124,7 +126,7 @@ export default function Navbar() {
         {/* Brand Name */}
         <Link href="/" className="flex items-center group flex-shrink-0">
           <span className="text-2xl sm:text-3xl font-black tracking-tight text-slate-950 dark:text-white group-hover:scale-105 transition-transform">
-            CORENIX
+            {siteName}
           </span>
         </Link>
 

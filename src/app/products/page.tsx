@@ -7,22 +7,28 @@ import { query } from '@/lib/db';
 import { Product, Category, Brand } from '@/lib/types';
 import { Layers, ArrowUpDown, Filter } from 'lucide-react';
 import type { Metadata } from 'next';
-import { SITE_URL, SITE_NAME, DEFAULT_OG_IMAGE } from '@/lib/site';
+import { SITE_URL, DEFAULT_OG_IMAGE } from '@/lib/site';
+import { getSiteName } from '@/lib/site-settings';
 
-export const metadata: Metadata = {
-  title: 'All Products Price in Bangladesh | CORENIX',
-  description: 'Explore the full CORENIX catalogue: processors, graphics cards, laptops, motherboards, RAM and SSDs at the best price in Bangladesh with official warranty.',
-  alternates: { canonical: `${SITE_URL}/products` },
-  openGraph: {
-    title: 'All Products Price in Bangladesh | CORENIX',
-    description: 'Full CORENIX catalogue with live price in Bangladesh, official warranty and multi-branch stock.',
-    url: `${SITE_URL}/products`,
-    siteName: SITE_NAME,
-    type: 'website',
-    images: [{ url: DEFAULT_OG_IMAGE, alt: 'CORENIX Products Price in Bangladesh' }],
-  },
-  twitter: { card: 'summary_large_image', title: 'All Products Price in Bangladesh | CORENIX', images: [DEFAULT_OG_IMAGE] },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const siteName = await getSiteName();
+  const title = `All Products Price in Bangladesh | ${siteName}`;
+  const description = `Explore the full ${siteName} catalogue: processors, graphics cards, laptops, motherboards, RAM and SSDs at the best price in Bangladesh with official warranty.`;
+  return {
+    title,
+    description,
+    alternates: { canonical: `${SITE_URL}/products` },
+    openGraph: {
+      title,
+      description: `Full ${siteName} catalogue with live price in Bangladesh, official warranty and multi-branch stock.`,
+      url: `${SITE_URL}/products`,
+      siteName,
+      type: 'website',
+      images: [{ url: DEFAULT_OG_IMAGE, alt: `${siteName} Products Price in Bangladesh` }],
+    },
+    twitter: { card: 'summary_large_image', title, images: [DEFAULT_OG_IMAGE] },
+  };
+}
 
 interface Props {
   searchParams: Promise<{ [key: string]: string | undefined }>;

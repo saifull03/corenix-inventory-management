@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useSiteName } from '@/components/SiteNameProvider';
 import Link from 'next/link';
 import {
   Receipt,
@@ -94,6 +95,7 @@ interface BranchOption {
 }
 
 export default function PosPage() {
+  const siteName = useSiteName();
   // Staff & Branch Context
   const [currentUser, setCurrentUser] = useState<any | null>(null);
   const [branches, setBranches] = useState<BranchOption[]>([
@@ -210,7 +212,7 @@ export default function PosPage() {
       const invoiceNum = completedOrder.orderNumber || 'Invoice';
       document.title = `${cleanName}_${cleanPhone}_${invoiceNum}`;
     } else {
-      document.title = 'CORENIX POS Terminal - Store Manager';
+      document.title = `${siteName} POS Terminal - Store Manager`;
     }
   }, [completedOrder]);
 
@@ -551,7 +553,7 @@ export default function PosPage() {
             </div>
             <div>
               <h1 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                <span>CORENIX Store Manager POS Terminal</span>
+                <span>{siteName} Store Manager POS Terminal</span>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[10px] font-bold uppercase tracking-wider border border-emerald-300 dark:border-emerald-800">
                   Live Register
                 </span>
@@ -949,12 +951,10 @@ export default function PosPage() {
                 {/* Store Header */}
                 <div className="invoice-header text-center space-y-1 pb-3 border-b-2 border-slate-200 dark:border-slate-800">
                   <div className="invoice-header-logo flex items-center justify-center mb-1">
-                    <span className="text-2xl font-black tracking-tight text-slate-950 dark:text-white print:text-black">
-                      CORENIX
-                    </span>
+                    <span className="text-2xl font-black tracking-tight text-slate-950 dark:text-white print:text-black">{siteName}</span>
                   </div>
                   <h2 className="invoice-header-title text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight uppercase print:text-black">
-                    CORENIX TECHNOLOGY RETAIL
+                    {siteName} TECHNOLOGY RETAIL
                   </h2>
                   <p className="invoice-header-subtitle text-slate-600 dark:text-slate-400 font-medium text-[11px] print:text-slate-700">
                     {completedOrder.branch.name} • {completedOrder.branch.address}
@@ -1121,7 +1121,7 @@ export default function PosPage() {
                 {/* Terms & Warranty Policy Footer */}
                 <div className="invoice-footer border-t border-slate-200 dark:border-slate-800 pt-3 text-[9.5px] text-slate-500 dark:text-slate-400 space-y-0.5 text-center leading-relaxed page-break-avoid print:text-slate-600">
                   <p className="thank-you font-bold text-slate-700 dark:text-slate-300 print:text-black">
-                    Thank you for choosing CORENIX TECHNOLOGY!
+                    Thank you for choosing {siteName}!
                   </p>
                   <p>{completedOrder.warrantyPolicy}</p>
                   <p>{completedOrder.returnPolicy}</p>
