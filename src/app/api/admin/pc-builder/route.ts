@@ -54,14 +54,23 @@ export async function PUT(req: NextRequest) {
     // or { categoryIds: number[], subcategoryIds: number[] }.
     let selections: PcBuilderSelection[] = [];
 
-    // Only allow safe image references: local uploads, absolute paths and
-    // http(s) URLs. Anything else (data:, javascript:, ...) is dropped.
+    // Only allow safe image references: absolute paths, http(s) URLs, and
+    // small data:image URLs (the admin converts uploaded icons to data
+    // URLs in the browser because the hosted filesystem is read-only).
+    // Anything else (javascript:, data:text/html, ...) is dropped.
     const cleanImageUrl = (value: any): string | null => {
       if (typeof value !== 'string') return null;
-      const url = value.trim().slice(0, 1000);
+      const url = value.trim();
       if (!url) return null;
-      if (url.startsWith('/') && !url.startsWith('//')) return url;
-      if (/^https?:\/\//i.test(url)) return url;
+      if (url.startsWith('data:image/')) {
+        const ok =
+          /^data:image\/(png|webp|jpeg|gif|svg\+xml);base64,[A-Za-z0-9+/=\s]+$/.test(url) &&
+          url.length <= 500_000;
+        return ok ? url : null;
+      }
+      const short = url.slice(0, 1000);
+      if (short.startsWith('/') && !short.startsWith('//')) return short;
+      if (/^https?:\/\//i.test(short)) return short;
       return null;
     };
 

@@ -270,6 +270,53 @@ export default function PcBuilderConfigManager() {
     fileInputRef.current?.click();
   };
 
+  // Convert a picked image into a compact data URL entirely in the
+  // browser. The hosted site's filesystem is read-only, so the file-upload
+  // endpoint cannot store files there; a small data URL saved with the
+  // configuration works everywhere and needs no file storage. Slot icons
+  // are displayed at 32–40px, so 256px is plenty.
+  const fileToIconDataUrl = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      if (file.type === 'image/svg+xml') {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const url = String(reader.result || '');
+          if (url.length > 300_000) reject(new Error('That SVG is too large. Please use a smaller icon file.'));
+          else resolve(url);
+        };
+        reader.onerror = () => reject(new Error('Could not read that file.'));
+        reader.readAsDataURL(file);
+        return;
+      }
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        const maxDim = 256;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Image processing is not available in this browser.'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const url = canvas.toDataURL('image/webp', 0.85);
+        if (url.length > 500_000) {
+          reject(new Error('That image is too large even after resizing. Please use a smaller icon.'));
+          return;
+        }
+        resolve(url);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error('Could not read that image file.'));
+      };
+      img.src = objectUrl;
+    });
+
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     const key = uploadTargetKeyRef.current;
@@ -280,17 +327,10 @@ export default function PcBuilderConfigManager() {
     setError('');
     setMessage('');
     try {
-      const form = new FormData();
-      form.append('file', file);
-      form.append('folder', 'categories');
-      const res = await fetch('/api/admin/upload', { method: 'POST', body: form });
-      const data = await res.json();
-      if (!res.ok || !data.success || !data.url) {
-        throw new Error(data.error || 'Image upload failed.');
-      }
+      const dataUrl = await fileToIconDataUrl(file);
       // Preview updates immediately; it is persisted when Save is pressed.
-      setSlotImage(key, data.url);
-      setUrlDrafts((d) => ({ ...d, [key]: data.url }));
+      setSlotImage(key, dataUrl);
+      setUrlDrafts((d) => ({ ...d, [key]: '' }));
     } catch (e: any) {
       setError(e.message || 'Image upload failed.');
     } finally {
@@ -683,9 +723,9 @@ export default function PcBuilderConfigManager() {
                   {/* Paste-a-URL alternative to uploading */}
                   <div className="mt-2 flex items-center gap-2 pl-10">
                     <input
-                      value={urlDrafts[key] ?? slot.image_url ?? ''}
+                      value={urlDrafts[key] ?? (slot.image_url && !slot.image_url.startsWith('data:') ? slot.image_url : '')}
                       onChange={(event) => setUrlDrafts((d) => ({ ...d, [key]: event.target.value }))}
-                      placeholder="…or paste an image URL (/uploads/… or https://…)"
+                      placeholder="…or paste an image URL (https://…)"
                       className="min-w-0 flex-1 border border-slate-200 bg-transparent px-2.5 py-1.5 text-xs outline-none transition-colors focus:border-sky-600 dark:border-slate-700"
                     />
                     <button
