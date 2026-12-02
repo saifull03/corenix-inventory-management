@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Product } from '@/lib/types';
 import { useCart } from '@/context/CartContext';
+import { useProductVariant } from './ProductVariantContext';
 
 interface Props {
   product: Product;
@@ -23,6 +24,7 @@ interface Props {
 
 export default function ProductDetailActions({ product, allImages = [] }: Props) {
   const { addToCart } = useCart();
+  const variant = useProductVariant();
   const [added, setAdded] = useState(false);
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isCompared, setIsCompared] = useState(false);
@@ -36,10 +38,15 @@ export default function ProductDetailActions({ product, allImages = [] }: Props)
     ? Number(product.discount_price)
     : 0;
   const hasDiscount = !isNaN(rawDiscount) && rawDiscount > 0 && regularPrice > 0 && rawDiscount < regularPrice;
-  const currentPrice = hasDiscount ? rawDiscount : regularPrice;
-  const discountPercent = hasDiscount && regularPrice > 0
-    ? Math.round(((regularPrice - currentPrice) / regularPrice) * 100)
+  const basePrice = hasDiscount ? rawDiscount : regularPrice;
+  // Selected product options (Color / Switch / ...) adjust the price up or down
+  const variantAdjustment = variant?.totalAdjustment ?? 0;
+  const currentPrice = Math.max(0, basePrice + variantAdjustment);
+  const effectiveRegularPrice = hasDiscount ? regularPrice + variantAdjustment : regularPrice;
+  const discountPercent = hasDiscount && effectiveRegularPrice > 0
+    ? Math.round(((effectiveRegularPrice - currentPrice) / effectiveRegularPrice) * 100)
     : 0;
+  const displayImage = variant?.activeImage || selectedImage;
 
   const stockStatusStr = (product.stock_status || '').toLowerCase();
   const isCallForPrice = stockStatusStr.includes('call');
@@ -63,32 +70,29 @@ export default function ProductDetailActions({ product, allImages = [] }: Props)
     } catch (e) {}
   }, [product.id]);
 
-  const handleAddToCart = () => {
-    addToCart({
-      id: product.id,
-      name: product.name,
+  const buildCartItem = () => {
+    const hasVariant = variant && variant.selectedVariants.length > 0;
+    return {
+      id: hasVariant ? `${product.id}-${variant.variantKey}` : product.id,
+      name: hasVariant ? `${product.name} (${variant.optionsText})` : product.name,
       slug: product.slug,
-      sku: product.sku,
+      sku: hasVariant && variant.skuSuffix ? `${product.sku}-${variant.skuSuffix}` : product.sku,
       price: currentPrice,
-      originalPrice: hasDiscount ? regularPrice : undefined,
-      image: selectedImage || product.primary_image || '',
+      originalPrice: hasDiscount ? effectiveRegularPrice : undefined,
+      image: displayImage || product.primary_image || '',
       warranty: product.warranty_period,
-    });
+      specs: hasVariant ? variant.optionsText : undefined,
+    };
+  };
+
+  const handleAddToCart = () => {
+    addToCart(buildCartItem());
     setAdded(true);
     setTimeout(() => setAdded(false), 2500);
   };
 
   const handleBuyNow = () => {
-    addToCart({
-      id: product.id,
-      name: product.name,
-      slug: product.slug,
-      sku: product.sku,
-      price: currentPrice,
-      originalPrice: hasDiscount ? regularPrice : undefined,
-      image: selectedImage || product.primary_image || '',
-      warranty: product.warranty_period,
-    });
+    addToCart(buildCartItem());
     window.location.href = '/checkout';
   };
 
@@ -161,7 +165,7 @@ export default function ProductDetailActions({ product, allImages = [] }: Props)
 
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={selectedImage || product.primary_image || 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?auto=format&fit=crop&w=800&q=80'}
+            src={displayImage || product.primary_image || 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?auto=format&fit=crop&w=800&q=80'}
             alt={product.name}
             width={800}
             height={800}
@@ -188,7 +192,7 @@ export default function ProductDetailActions({ product, allImages = [] }: Props)
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={selectedImage || product.primary_image || ''}
+            src={displayImage || product.primary_image || ''}
             alt={product.name}
             width={1200}
             height={1200}

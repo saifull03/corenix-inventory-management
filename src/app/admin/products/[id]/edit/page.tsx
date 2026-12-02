@@ -29,6 +29,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { ALL_SPEC_TEMPLATES, getCategorySpecTemplate } from '@/lib/official-spec-templates';
+import ProductOptionsManager from '@/components/admin/ProductOptionsManager';
 
 interface CategoryItem {
   id: number;
@@ -1424,6 +1425,16 @@ export default function EditProductPage() {
               <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-[11px] text-slate-500 dark:bg-slate-950">No gallery images added.</p>
             )}
           </div>
+        </div>
+
+        {/* ── SECTION: PRODUCT OPTIONS & PRICE VARIATIONS ── */}
+        <div className="p-6 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 space-y-5 shadow-xs">
+          <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white">
+              Product Options &amp; Price Variations (Color / Switch / Type)
+            </h2>
+          </div>
+          <ProductOptionsManager productId={Number(productId)} />
         </div>
 
         {/* ── SECTION 6: KEY FEATURES & OVERVIEW ── */}

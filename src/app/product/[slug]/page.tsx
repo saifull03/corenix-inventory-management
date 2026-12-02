@@ -6,6 +6,9 @@ import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import ProductCard from '@/components/products/ProductCard';
 import ProductDetailActions from '@/components/products/ProductDetailActions';
+import { ProductVariantProvider } from '@/components/products/ProductVariantContext';
+import ProductPriceWithOptions from '@/components/products/ProductPriceWithOptions';
+import { getProductOptions } from '@/lib/product-options';
 import { query, queryOne } from '@/lib/db';
 import { Product, ProductSpecification, ProductInventory } from '@/lib/types';
 import {
@@ -118,6 +121,9 @@ export default async function ProductDetailPage({ params }: Props) {
     [product.id]
   );
 
+  // 3b. Fetch selectable product options (Color / Switch / Type ...) with price adjustments
+  const productOptions = await getProductOptions(product.id).catch(() => []);
+
   // 4. Fetch related products in the same category
   const rawRelated = await query<Product[]>(
     `SELECT p.*,
@@ -203,6 +209,7 @@ export default async function ProductDetailPage({ params }: Props) {
 
         {/* ─── MAIN PRODUCT PANEL ─── */}
         <div className="bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm mb-6">
+          <ProductVariantProvider options={productOptions}>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-0">
 
             {/* Left — Interactive Gallery (client) */}
@@ -218,29 +225,14 @@ export default async function ProductDetailPage({ params }: Props) {
                 {product.name}
               </h1>
 
-              {/* Price + Variant Chip Row */}
-              <div className="flex items-center gap-3 flex-wrap">
-                {product.stock_status === 'Call for Price' ? (
-                  <span className="text-2xl font-bold text-[#2340D0] dark:text-[#4F6BEA]">Call for Price</span>
-                ) : (
-                  <>
-                    <span className="text-3xl font-bold text-slate-900 dark:text-white tracking-tight font-mono">
-                      ৳{currentPrice.toLocaleString()}
-                    </span>
-                    <span className="text-sm text-slate-500 dark:text-slate-400">(Cash Price)</span>
-                    {hasDiscount && (
-                      <span className="text-base text-slate-400 dark:text-slate-500 line-through font-mono">
-                        ৳{regularPrice.toLocaleString()}
-                      </span>
-                    )}
-                  </>
-                )}
-                {(product.model || product.sku) && (
-                  <span className="ml-auto px-3 py-1 rounded-lg border border-[#B8400A] text-[#B8400A] dark:text-[#FF8A47] dark:border-[#FF8A47]/50 text-xs font-semibold">
-                    {product.model || product.sku}
-                  </span>
-                )}
-              </div>
+              {/* Price + Option selectors (client, option-aware) */}
+              <ProductPriceWithOptions
+                sellingPrice={regularPrice}
+                discountPrice={product.discount_price ?? null}
+                stockStatus={product.stock_status || ''}
+                model={product.model}
+                sku={product.sku}
+              />
 
               {/* Quick-action buttons row: Compare, Brand Store, EMI */}
               <div className="flex items-center gap-2 flex-wrap">
@@ -362,6 +354,7 @@ export default async function ProductDetailPage({ params }: Props) {
 
             </div>{/* /right */}
           </div>
+          </ProductVariantProvider>
         </div>
 
         {/* ─── LOWER SECTION: Tabs & Related ─── */}
