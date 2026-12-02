@@ -23,7 +23,7 @@ export default function MenuProvider({
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/menu')
+    fetch('/api/menu?v=2')
       .then((r) => r.json())
       .then((d) => {
         if (!cancelled && Array.isArray(d?.tree)) setTree(d.tree);
