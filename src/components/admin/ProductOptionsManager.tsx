@@ -63,7 +63,33 @@ function blankRow(label: string, inLibrary: boolean, libraryImage: string): RowS
   };
 }
 
-export default function ProductOptionsManager({ productId }: { productId: number }) {
+export interface ProductOptionsPayloadGroup {
+  name: string;
+  is_required: boolean;
+  values: {
+    label: string;
+    price_adjustment: number;
+    quantity: number | null;
+    sku_suffix: string | null;
+    image_url: string | null;
+  }[];
+}
+
+// Two modes:
+// - product mode (Edit Product page): pass productId — loads the product's
+//   saved options and has its own Save button.
+// - draft mode (Add Product page): no productId — starts empty and reports
+//   the built payload through onPayloadChange so the parent can save the
+//   options right after the product itself is created. The interface is
+//   identical in both modes.
+export default function ProductOptionsManager({
+  productId,
+  onPayloadChange,
+}: {
+  productId?: number;
+  onPayloadChange?: (payload: ProductOptionsPayloadGroup[]) => void;
+}) {
+  const draftMode = productId === undefined;
   const [groups, setGroups] = useState<GroupState[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -100,7 +126,9 @@ export default function ProductOptionsManager({ productId }: { productId: number
     try {
       const [libRes, prodRes] = await Promise.all([
         fetch('/api/admin/options').then((r) => r.json()).catch(() => ({ library: [] })),
-        fetch(`/api/products/${productId}/options`).then((r) => r.json()).catch(() => ({ options: [] })),
+        draftMode
+          ? Promise.resolve({ options: [] })
+          : fetch(`/api/products/${productId}/options`).then((r) => r.json()).catch(() => ({ options: [] })),
       ]);
       const library: any[] = libRes.library || [];
       const saved: any[] = prodRes.options || [];
@@ -216,20 +244,19 @@ export default function ProductOptionsManager({ productId }: { productId: number
     setNewGroupName('');
   };
 
-  const handleSave = async () => {
-    setMessage(null);
-    const payloadGroups: any[] = [];
+  const buildPayload = useCallback((): { payload: ProductOptionsPayloadGroup[] } | { error: string } => {
+    const payloadGroups: ProductOptionsPayloadGroup[] = [];
     for (const g of groups) {
       const rows = g.allValues.filter((av) => g.checked[av.label]).map((av) => g.checked[av.label]);
       if (rows.length === 0) continue;
-      const values = [];
+      const values: ProductOptionsPayloadGroup['values'] = [];
       for (const r of rows) {
         const amount = Number(r.amount);
-        if (isNaN(amount)) { setMessage({ type: 'error', text: `Invalid price for "${r.label}" in ${g.name}.` }); return; }
+        if (isNaN(amount)) return { error: `Invalid price for "${r.label}" in ${g.name}.` };
         let quantity: number | null = null;
         if (r.quantity.trim() !== '') {
           const q = Number(r.quantity);
-          if (isNaN(q) || q < 0 || Math.floor(q) !== q) { setMessage({ type: 'error', text: `Invalid quantity for "${r.label}" in ${g.name}.` }); return; }
+          if (isNaN(q) || q < 0 || Math.floor(q) !== q) return { error: `Invalid quantity for "${r.label}" in ${g.name}.` };
           quantity = q;
         }
         values.push({
@@ -242,6 +269,22 @@ export default function ProductOptionsManager({ productId }: { productId: number
       }
       payloadGroups.push({ name: g.name, is_required: g.is_required, values });
     }
+    return { payload: payloadGroups };
+  }, [groups]);
+
+  // Draft mode (Add Product): keep the parent in sync with the ticked options
+  useEffect(() => {
+    if (!draftMode || loading || !onPayloadChange) return;
+    const built = buildPayload();
+    onPayloadChange('payload' in built ? built.payload : []);
+  }, [draftMode, loading, groups, buildPayload, onPayloadChange]);
+
+  const handleSave = async () => {
+    if (draftMode) return;
+    setMessage(null);
+    const built = buildPayload();
+    if ('error' in built) { setMessage({ type: 'error', text: built.error }); return; }
+    const payloadGroups = built.payload;
     setSaving(true);
     try {
       const res = await fetch(`/api/products/${productId}/options`, {
@@ -436,15 +479,22 @@ export default function ProductOptionsManager({ productId }: { productId: number
             >
               <Plus className="w-4 h-4" /> Add Custom Group
             </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={saving}
-              className="flex items-center gap-1.5 h-10 px-5 rounded-lg bg-[#2340D0] hover:bg-[#1B32A8] disabled:opacity-60 text-white text-sm font-bold transition-colors"
-            >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              Save Options
-            </button>
+            {!draftMode && (
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="flex items-center gap-1.5 h-10 px-5 rounded-lg bg-[#2340D0] hover:bg-[#1B32A8] disabled:opacity-60 text-white text-sm font-bold transition-colors"
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                Save Options
+              </button>
+            )}
+            {draftMode && (
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                These options will be saved automatically when you publish the product.
+              </span>
+            )}
             {message && (
               <span className={`flex items-center gap-1.5 text-sm font-medium ${message.type === 'success' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                 {message.type === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}

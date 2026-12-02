@@ -29,6 +29,7 @@ import {
   LayoutGrid
 } from 'lucide-react';
 import { MEGA_CATEGORIES } from '@/lib/categories-data';
+import ProductOptionsManager, { ProductOptionsPayloadGroup } from '@/components/admin/ProductOptionsManager';
 
 
 const TABS = [
@@ -38,12 +39,13 @@ const TABS = [
   { id: 4, name: '4. Pricing' },
   { id: 5, name: '5. Inventory' },
   { id: 6, name: '6. Images' },
-  { id: 7, name: '7. Specifications' },
-  { id: 8, name: '8. Features' },
-  { id: 9, name: '9. Description' },
-  { id: 10, name: '10. SEO & Preview' },
-  { id: 11, name: '11. PC Builder' },
-  { id: 12, name: '12. Publish' },
+  { id: 7, name: '7. Options' },
+  { id: 8, name: '8. Specifications' },
+  { id: 9, name: '9. Features' },
+  { id: 10, name: '10. Description' },
+  { id: 11, name: '11. SEO & Preview' },
+  { id: 12, name: '12. PC Builder' },
+  { id: 13, name: '13. Publish' },
 ];
 
 import {
@@ -67,6 +69,7 @@ import {
 export default function CreateProductPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState(1);
+  const [draftOptions, setDraftOptions] = useState<ProductOptionsPayloadGroup[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [slugError, setSlugError] = useState('');
   const [skuError, setSkuError] = useState('');
@@ -363,8 +366,26 @@ export default function CreateProductPage() {
 
       const data = await res.json();
       if (res.ok && data.success) {
-        alert('Product published successfully with full official specifications! Live on storefront.');
-        router.push('/admin/products');
+        // Save any options ticked in the Options tab against the new product
+        if (draftOptions.length > 0 && data.productId) {
+          try {
+            const optRes = await fetch(`/api/products/${data.productId}/options`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ options: draftOptions }),
+            });
+            const optData = await optRes.json();
+            if (!optRes.ok || !optData.success) throw new Error(optData.error || 'options failed');
+            alert('Product published successfully with full official specifications and options! Live on storefront.');
+            router.push('/admin/products');
+          } catch (optErr) {
+            alert('Product published, but its options could not be saved. You can add them from the product edit page.');
+            router.push(`/admin/products/${data.productId}/edit`);
+          }
+        } else {
+          alert('Product published successfully with full official specifications! Live on storefront.');
+          router.push('/admin/products');
+        }
       } else {
         alert(data.error || 'Failed to publish product.');
       }
@@ -1139,8 +1160,18 @@ export default function CreateProductPage() {
           </div>
         )}
 
-        {/* TAB 7: DYNAMIC OFFICIAL SPECIFICATIONS */}
-        {activeTab === 7 && (() => {
+        {/* TAB 7: PRODUCT OPTIONS & VARIATIONS — kept mounted (hidden) so
+            ticked options survive switching to other tabs */}
+        <div className={activeTab === 7 ? 'space-y-6 text-xs' : 'hidden'}>
+          <h3 className="text-base font-bold text-slate-900 dark:text-white border-b border-slate-800 pb-3 flex items-center gap-2">
+            <Sliders className="w-4 h-4 text-sky-400" />
+            7. Product Options &amp; Price Variations (Color / Switch / Type)
+          </h3>
+          <ProductOptionsManager onPayloadChange={setDraftOptions} />
+        </div>
+
+        {/* TAB 8: DYNAMIC OFFICIAL SPECIFICATIONS */}
+        {activeTab === 8 && (() => {
           const catId = formData.category_id;
           const dbCat = categories.find((c: any) => c.id === catId) as any;
           const template = getCategorySpecTemplate(catId, dbCat?.slug, dbCat?.name);
@@ -1176,7 +1207,7 @@ export default function CreateProductPage() {
                   <div className="flex items-center gap-2">
                     <Sliders className="w-4 h-4 text-brand-400" />
                     <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                      7. Technical Specifications &mdash; <span className="text-brand-400">{catName}</span>
+                      8. Technical Specifications &mdash; <span className="text-brand-400">{catName}</span>
                     </h3>
                   </div>
                   <p className="text-slate-400 text-[11px] mt-1">
@@ -1424,11 +1455,11 @@ export default function CreateProductPage() {
           );
         })()}
 
-        {/* TAB 8: FEATURES */}
-        {activeTab === 8 && (
+        {/* TAB 9: FEATURES */}
+        {activeTab === 9 && (
           <div className="space-y-4 text-xs">
             <h3 className="text-base font-bold text-slate-900 dark:text-white border-b border-slate-800 pb-3">
-              8. Key Feature Highlights (Bullet Points)
+              9. Key Feature Highlights (Bullet Points)
             </h3>
 
             <div className="space-y-3">
@@ -1468,11 +1499,11 @@ export default function CreateProductPage() {
           </div>
         )}
 
-        {/* TAB 9: DESCRIPTION */}
-        {activeTab === 9 && (
+        {/* TAB 10: DESCRIPTION */}
+        {activeTab === 10 && (
           <div className="space-y-4 text-xs">
             <h3 className="text-base font-bold text-slate-900 dark:text-white border-b border-slate-800 pb-3">
-              9. Structured Dynamic Product Overview (Requirement 9)
+              10. Structured Dynamic Product Overview (Requirement 9)
             </h3>
 
             <div>
@@ -1488,11 +1519,11 @@ export default function CreateProductPage() {
           </div>
         )}
 
-        {/* TAB 10: SEO & GOOGLE PREVIEW */}
-        {activeTab === 10 && (
+        {/* TAB 11: SEO & GOOGLE PREVIEW */}
+        {activeTab === 11 && (
           <div className="space-y-5 text-xs">
             <h3 className="text-base font-bold text-slate-900 dark:text-white border-b border-slate-800 pb-3">
-              10. Product SEO & Google Search Snippet Preview (Requirement 15)
+              11. Product SEO & Google Search Snippet Preview (Requirement 15)
             </h3>
 
             {/* Google Search Result Preview Card */}
@@ -1548,11 +1579,11 @@ export default function CreateProductPage() {
           </div>
         )}
 
-        {/* TAB 11: PC BUILDER */}
-        {activeTab === 11 && (
+        {/* TAB 12: PC BUILDER */}
+        {activeTab === 12 && (
           <div className="space-y-4 text-xs">
             <h3 className="text-base font-bold text-slate-900 dark:text-white border-b border-slate-800 pb-3">
-              11. PC Builder Engine Integration (Requirement 23)
+              12. PC Builder Engine Integration (Requirement 23)
             </h3>
 
             <div className="space-y-3">
@@ -1588,8 +1619,8 @@ export default function CreateProductPage() {
           </div>
         )}
 
-        {/* TAB 12: PUBLISH */}
-        {activeTab === 12 && (
+        {/* TAB 13: PUBLISH */}
+        {activeTab === 13 && (
           <div className="space-y-6 text-center py-6">
             <div className="w-16 h-16 rounded-full bg-cyan-950 border border-brand-500/40 text-brand-400 mx-auto flex items-center justify-center">
             </div>
