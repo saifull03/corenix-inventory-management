@@ -16,6 +16,8 @@ import {
   Loader2,
   Star,
   GripVertical,
+  ChevronRight,
+  ChevronDown,
 } from 'lucide-react';
 
 export interface CategoryItem {
@@ -44,6 +46,9 @@ interface Props {
 
 export default function CategoriesManager({ initialCategories }: Props) {
   const [categories, setCategories] = useState<CategoryItem[]>(initialCategories);
+  const [expandedIds, setExpandedIds] = useState<Set<number>>(
+    () => new Set(initialCategories.filter((c) => !c.parent_id).map((c) => c.id))
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [filterParent, setFilterParent] = useState<string>('all');
 
@@ -295,6 +300,134 @@ export default function CategoriesManager({ initialCategories }: Props) {
     .filter((category) => Boolean(category.is_featured))
     .sort((a, b) => (a.order_index || 0) - (b.order_index || 0));
 
+  // ---- Hierarchical tree (Department -> Category -> Brand/Type) ----
+  const isTreeMode = !searchQuery && filterParent === 'all';
+  const childrenByParent = new Map<number | null, CategoryItem[]>();
+  for (const c of categories) {
+    const key = c.parent_id ?? null;
+    const list = childrenByParent.get(key) || [];
+    list.push(c);
+    childrenByParent.set(key, list);
+  }
+  for (const list of childrenByParent.values()) {
+    list.sort((a, b) => (a.order_index || 0) - (b.order_index || 0) || a.name.localeCompare(b.name));
+  }
+  const toggleExpand = (id: number) =>
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const expandAll = () => setExpandedIds(new Set(categories.map((c) => c.id)));
+  const collapseAll = () => setExpandedIds(new Set());
+
+  const renderTreeRows = (): React.ReactNode[] => {
+    const rows: React.ReactNode[] = [];
+    const walk = (parentKey: number | null, depth: number) => {
+      for (const c of childrenByParent.get(parentKey) || []) {
+        const kids = childrenByParent.get(c.id) || [];
+        const hasKids = kids.length > 0;
+        const expanded = expandedIds.has(c.id);
+        rows.push(
+          <tr key={c.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors group">
+            <td className="py-3 px-4 font-bold">
+              <div className="flex items-center gap-1.5" style={{ paddingLeft: depth * 26 }}>
+                {hasKids ? (
+                  <button
+                    onClick={() => toggleExpand(c.id)}
+                    className="p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 cursor-pointer flex-shrink-0"
+                    title={expanded ? 'Collapse' : 'Expand'}
+                  >
+                    {expanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                  </button>
+                ) : (
+                  <span className="w-5 flex-shrink-0" />
+                )}
+                {depth === 0 ? (
+                  <span className="w-2 h-2 rounded-full bg-sky-500 dark:bg-brand-400 flex-shrink-0" />
+                ) : (
+                  <span className="text-slate-300 dark:text-slate-600 font-mono text-sm leading-none flex-shrink-0">↳</span>
+                )}
+                <span
+                  className={
+                    depth === 0
+                      ? 'text-slate-900 dark:text-white text-sm font-black group-hover:text-sky-600 dark:group-hover:text-brand-300 transition-colors'
+                      : depth === 1
+                        ? 'text-slate-900 dark:text-white text-sm font-semibold group-hover:text-sky-600 dark:group-hover:text-brand-300 transition-colors'
+                        : 'text-slate-600 dark:text-slate-300 text-[13px] font-medium group-hover:text-sky-600 dark:group-hover:text-brand-300 transition-colors'
+                  }
+                >
+                  {c.is_featured ? <Star className="inline w-3.5 h-3.5 mr-1 text-amber-400 fill-current" /> : null}
+                  {c.name}
+                </span>
+                {hasKids && (
+                  <span className="ml-1 px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[10px] font-bold border border-slate-200 dark:border-slate-700 flex-shrink-0">
+                    {kids.length} {depth === 0 ? 'categories' : 'brands'}
+                  </span>
+                )}
+              </div>
+            </td>
+            <td className="py-3 px-4">
+              {c.parent_name ? (
+                <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-[11px] border border-slate-200 dark:border-slate-700/60">
+                  {c.parent_name}
+                </span>
+              ) : (
+                <span className="px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-cyan-950 text-sky-700 dark:text-brand-300 font-bold text-[11px] border border-sky-200 dark:border-brand-800/60">
+                  Department
+                </span>
+              )}
+            </td>
+            <td className="py-3 px-4 font-mono text-sky-600 dark:text-cyan-400 text-[11.5px]">/category/{c.slug}</td>
+            <td className="py-3 px-4 text-center font-bold text-slate-800 dark:text-slate-200">
+              <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                {c.product_count}
+              </span>
+            </td>
+            <td className="py-3 px-4 text-center">
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold">
+                Active
+              </span>
+            </td>
+            <td className="py-3 px-4 text-right">
+              <div className="flex items-center justify-end gap-1.5">
+                <button
+                  onClick={() => openEditModal(c)}
+                  className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                  title="Edit Category"
+                >
+                  <Edit2 className="w-3.5 h-3.5" />
+                </button>
+                <Link
+                  href={`/category/${c.slug}`}
+                  target="_blank"
+                  className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sky-600 dark:text-cyan-400 hover:text-sky-700 transition-colors"
+                  title="View public category page"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </Link>
+                <button
+                  onClick={() => {
+                    setErrorMsg(null);
+                    setCatToDelete(c);
+                  }}
+                  className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 dark:bg-slate-800 dark:hover:bg-rose-950 text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                  title="Delete Category"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </td>
+          </tr>
+        );
+        if (hasKids && expanded) walk(c.id, depth + 1);
+      }
+    };
+    walk(null, 0);
+    return rows;
+  };
+
   return (
     <div className="space-y-6">
       {/* Toast Alert */}
@@ -440,6 +573,27 @@ export default function CategoriesManager({ initialCategories }: Props) {
 
       {/* Categories Table */}
       <div className="p-6 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        {isTreeMode && (
+          <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <FolderTree className="w-3.5 h-3.5" /> Department → Category → Brand / Type
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={expandAll}
+                className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold cursor-pointer"
+              >
+                Expand All
+              </button>
+              <button
+                onClick={collapseAll}
+                className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold cursor-pointer"
+              >
+                Collapse All
+              </button>
+            </div>
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
@@ -453,7 +607,9 @@ export default function CategoriesManager({ initialCategories }: Props) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-              {filteredCategories.length > 0 ? (
+              {isTreeMode ? (
+                renderTreeRows()
+              ) : filteredCategories.length > 0 ? (
                 filteredCategories.map((c) => (
                   <tr
                     key={c.id}
