@@ -46,12 +46,6 @@ export async function PUT(req: NextRequest) {
     if (!config) {
       return NextResponse.json({ success: false, error: 'Invalid landing page position.' }, { status: 400 });
     }
-    if (productIds.length > config.limit) {
-      return NextResponse.json(
-        { success: false, error: `${config.label} supports up to ${config.limit} products.` },
-        { status: 400 }
-      );
-    }
 
     const uniqueIds = [...new Set(productIds)];
     const savedIds = await withTransaction(async (connection) => {

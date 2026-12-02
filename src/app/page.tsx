@@ -47,9 +47,9 @@ export default async function HomePage() {
        WHERE is_active = 1 AND is_featured = 1
       ORDER BY order_index ASC, name ASC LIMIT 16`
     ),
-    getLandingProducts('featured', 8),
-    getLandingProducts('gaming_laptops', 8),
-    getLandingProducts('accessories', 8),
+    getLandingProducts('featured'),
+    getLandingProducts('gaming_laptops'),
+    getLandingProducts('accessories'),
     query<Brand[]>(
       `SELECT id, name, slug, logo, country, short_desc
        FROM brands

@@ -77,11 +77,10 @@ export default function LandingProductsManager() {
   }, [products, search]);
 
   const toggleProduct = (id: number) => {
-    const limit = LANDING_PRODUCT_POSITIONS.find((item) => item.value === position)?.limit || 8;
     setSelected((current) =>
       current.includes(id)
         ? current.filter((productId) => productId !== id)
-        : current.length < limit ? [...current, id] : current
+        : [...current, id]
     );
   };
 
@@ -154,7 +153,7 @@ export default function LandingProductsManager() {
                 : 'border-slate-300 text-slate-600 hover:border-slate-500 dark:border-slate-700 dark:text-slate-400 dark:hover:border-slate-500'
             }`}
           >
-            {item.label} ({item.limit})
+            {item.label}
           </button>
         ))}
       </div>
@@ -162,7 +161,7 @@ export default function LandingProductsManager() {
       <div className="flex items-center justify-between gap-4">
         <div>
           <p className="text-sm font-bold text-slate-900 dark:text-white">{activeConfig.label}</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">{selected.length} of {activeConfig.limit} selected · selection order is display order</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{selected.length} selected · selection order is display order</p>
         </div>
         <button
           type="button"

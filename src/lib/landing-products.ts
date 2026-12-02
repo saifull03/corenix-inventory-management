@@ -29,9 +29,11 @@ export function ensureLandingProductTable() {
   return tableReady;
 }
 
-export async function getLandingProducts(position: string, limit: number) {
+export async function getLandingProducts(position: string, limit?: number) {
   try {
     await ensureLandingProductTable();
+    // No cap by default: every saved placement for the position is returned.
+    const limitClause = typeof limit === 'number' && limit > 0 ? `LIMIT ${Math.floor(limit)}` : '';
     return query<any[]>(
       `SELECT p.*,
               b.name as brand_name, b.slug as brand_slug,
@@ -44,7 +46,7 @@ export async function getLandingProducts(position: string, limit: number) {
        LEFT JOIN categories c ON p.category_id = c.id
        WHERE lp.position = ? AND lp.is_active = 1 AND p.status = 'published'
        ORDER BY lp.order_index ASC, lp.id ASC
-       LIMIT ${Math.max(1, Math.min(limit, 24))}`,
+       ${limitClause}`,
       [position]
     );
   } catch (error) {
