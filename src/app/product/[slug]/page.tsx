@@ -192,7 +192,9 @@ export default async function ProductDetailPage({ params }: Props) {
       const raw = (product as any).faq_json;
       const parsed = typeof raw === 'string' ? JSON.parse(raw || '[]') : raw || [];
       return Array.isArray(parsed)
-        ? parsed.filter((f: any) => f && f.question && f.answer).map((f: any) => ({ question: String(f.question), answer: String(f.answer) }))
+        ? parsed
+            .map((f: any) => ({ question: String(f?.question || f?.q || ''), answer: String(f?.answer || f?.a || '') }))
+            .filter((f: any) => f.question && f.answer)
         : [];
     } catch {
       return [];
