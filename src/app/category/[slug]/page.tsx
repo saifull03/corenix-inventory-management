@@ -71,8 +71,34 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   }
 
   // 2. Build Filters
-  const brandFilter = sParams.brand;
+  const brandFilter = sParams.brand || '';
+  const selectedBrands = brandFilter.split(',').map((x: string) => x.trim()).filter(Boolean);
   const sortBy = sParams.sort || 'featured';
+  const minParam = Number(sParams.min) > 0 ? Number(sParams.min) : null;
+  const maxParam = Number(sParams.max) > 0 ? Number(sParams.max) : null;
+  const stockOnly = sParams.stock === '1';
+  const hasActiveFilters = selectedBrands.length > 0 || minParam !== null || maxParam !== null || stockOnly;
+
+  const buildHref = (overrides: Record<string, string | null>) => {
+    const params = new URLSearchParams();
+    const merged: Record<string, string | undefined> = {
+      brand: brandFilter || undefined,
+      sort: sortBy !== 'featured' ? sortBy : undefined,
+      min: minParam !== null ? String(minParam) : undefined,
+      max: maxParam !== null ? String(maxParam) : undefined,
+      stock: stockOnly ? '1' : undefined,
+      ...overrides,
+    };
+    Object.entries(merged).forEach(([k, v]) => { if (v) params.set(k, v); });
+    const qs = params.toString();
+    return `/category/${slug}${qs ? `?${qs}` : ''}`;
+  };
+  const toggleBrandHref = (bSlug: string) => {
+    const next = selectedBrands.includes(bSlug)
+      ? selectedBrands.filter((x) => x !== bSlug)
+      : [...selectedBrands, bSlug];
+    return buildHref({ brand: next.length ? next.join(',') : null });
+  };
 
   const conditions: string[] = [
     'p.status = \'published\'',
@@ -87,9 +113,21 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   ];
   const queryParams: any[] = [category.id];
 
-  if (brandFilter) {
-    conditions.push('b.slug = ?');
-    queryParams.push(brandFilter);
+  if (selectedBrands.length > 0) {
+    conditions.push(`b.slug IN (${selectedBrands.map(() => '?').join(',')})`);
+    queryParams.push(...selectedBrands);
+  }
+  const effectivePriceSql = '(CASE WHEN p.discount_price > 0 AND p.discount_price < p.selling_price THEN p.discount_price ELSE p.selling_price END)';
+  if (minParam !== null) {
+    conditions.push(`${effectivePriceSql} >= ?`);
+    queryParams.push(minParam);
+  }
+  if (maxParam !== null) {
+    conditions.push(`${effectivePriceSql} <= ?`);
+    queryParams.push(maxParam);
+  }
+  if (stockOnly) {
+    conditions.push('(SELECT COALESCE(SUM(quantity - reserved_qty), 0) FROM inventory WHERE product_id = p.id) > 0');
   }
 
   let orderBy = 'p.is_featured DESC, p.created_at DESC';
@@ -114,8 +152,8 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   );
 
   // 4. Fetch available Brands in this category tree
-  const availableBrands = await query<Brand[]>(
-    `SELECT DISTINCT b.id, b.name, b.slug
+  const availableBrands = await query<any[]>(
+    `SELECT b.id, b.name, b.slug, COUNT(DISTINCT p.id) as product_count
      FROM products p
      JOIN brands b ON p.brand_id = b.id
      WHERE p.category_id IN (
@@ -130,6 +168,22 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     [category.id]
   );
 
+  // 4b. Unfiltered price bounds for this category tree (for the price filter)
+  const priceBounds = await queryOne<any>(
+    `SELECT MIN(CASE WHEN p.discount_price > 0 AND p.discount_price < p.selling_price THEN p.discount_price ELSE p.selling_price END) as lo,
+            MAX(CASE WHEN p.discount_price > 0 AND p.discount_price < p.selling_price THEN p.discount_price ELSE p.selling_price END) as hi
+     FROM products p
+     WHERE p.status = 'published' AND p.selling_price > 0 AND p.category_id IN (
+       WITH RECURSIVE cat_tree AS (
+         SELECT id FROM categories WHERE id = ?
+         UNION ALL
+         SELECT c.id FROM categories c JOIN cat_tree ct ON c.parent_id = ct.id
+       )
+       SELECT id FROM cat_tree
+     )`,
+    [category.id]
+  );
+
   // 5. Fetch Direct Subcategories
   const subcategories = await query<Category[]>(
     `SELECT id, name, slug FROM categories WHERE parent_id = ? AND is_active = 1 ORDER BY order_index ASC, name ASC`,
@@ -139,9 +193,8 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   // SEO content data — everything below is computed from this category's
   // real products and stored copy; nothing is invented.
   const pricedProducts = products.filter((p) => Number(p.selling_price) > 0);
-  const effectivePrice = (p: any) => Number(p.discount_price) > 0 && Number(p.discount_price) < Number(p.selling_price) ? Number(p.discount_price) : Number(p.selling_price);
-  const priceMin = pricedProducts.length ? Math.min(...pricedProducts.map(effectivePrice)) : 0;
-  const priceMax = pricedProducts.length ? Math.max(...pricedProducts.map(effectivePrice)) : 0;
+  const priceMin = priceBounds?.lo ? Number(priceBounds.lo) : 0;
+  const priceMax = priceBounds?.hi ? Number(priceBounds.hi) : 0;
   const categoryFaqs: Array<{ question: string; answer: string }> = (() => {
     try {
       const raw = (category as any).faq_json;
@@ -224,7 +277,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 flex items-center gap-2">
                   <Filter className="w-4 h-4 text-sky-600 dark:text-brand-400" /> Filter Hardware
                 </span>
-                {brandFilter && (
+                {hasActiveFilters && (
                   <Link href={`/category/${category.slug}`} className="text-[11px] text-rose-500 hover:underline font-semibold">
                     Clear Filters
                   </Link>
@@ -252,40 +305,76 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                 </div>
               )}
 
-              {/* Brands Filter */}
+              {/* Brands Filter — multi-select */}
               {availableBrands.length > 0 && (
                 <div className="space-y-3">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-brand-400">
-                    Brand
+                    Brand {selectedBrands.length > 0 && <span className="text-slate-400 normal-case font-semibold">({selectedBrands.length} selected)</span>}
                   </h4>
-                  <div className="space-y-1.5">
-                    {availableBrands.map((b) => (
-                      <Link
-                        key={b.id}
-                        href={`/category/${category.slug}${brandFilter === b.slug ? '' : `?brand=${b.slug}`}`}
-                        className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors ${
-                          brandFilter === b.slug
-                            ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950 font-bold shadow-xs'
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:text-slate-300'
-                        }`}
-                      >
-                        <span>{b.name}</span>
-                        {brandFilter === b.slug && <span className="text-[10px]">Active</span>}
-                      </Link>
-                    ))}
+                  <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                    {availableBrands.map((b) => {
+                      const active = selectedBrands.includes(b.slug);
+                      return (
+                        <Link
+                          key={b.id}
+                          href={toggleBrandHref(b.slug)}
+                          className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-colors ${
+                            active
+                              ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950 font-bold shadow-xs'
+                              : 'bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:text-slate-300'
+                          }`}
+                        >
+                          <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center text-[9px] shrink-0 ${active ? 'bg-white text-sky-700 border-white dark:text-navy-900 font-black' : 'border-slate-400 dark:border-slate-500'}`}>{active ? '✓' : ''}</span>
+                          <span className="flex-1">{b.name}</span>
+                          <span className={`text-[10px] ${active ? 'opacity-80' : 'text-slate-400'}`}>{b.product_count}</span>
+                        </Link>
+                      );
+                    })}
                   </div>
                 </div>
               )}
 
-              {/* Availability Filter Indicator */}
+              {/* Price Range Filter */}
+              {priceMax > 0 && (
+                <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-brand-400">
+                    Price Range
+                  </h4>
+                  <form method="get" action={`/category/${category.slug}`} className="space-y-2">
+                    {brandFilter && <input type="hidden" name="brand" value={brandFilter} />}
+                    {sortBy !== 'featured' && <input type="hidden" name="sort" value={sortBy} />}
+                    {stockOnly && <input type="hidden" name="stock" value="1" />}
+                    <div className="flex items-center gap-2">
+                      <input type="number" name="min" min={0} defaultValue={minParam ?? ''} placeholder={String(Math.floor(priceMin))}
+                        className="w-full min-w-0 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-sky-500" />
+                      <span className="text-slate-400 text-xs">—</span>
+                      <input type="number" name="max" min={0} defaultValue={maxParam ?? ''} placeholder={String(Math.ceil(priceMax))}
+                        className="w-full min-w-0 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-sky-500" />
+                    </div>
+                    <button type="submit" className="w-full py-2 rounded-lg bg-sky-600 hover:bg-sky-500 dark:bg-brand-500 dark:hover:bg-brand-400 text-white dark:text-navy-950 text-xs font-bold transition-colors">
+                      Apply Price Filter
+                    </button>
+                    <p className="text-[10px] text-slate-400">Range in this category: ৳{Math.floor(priceMin).toLocaleString()} – ৳{Math.ceil(priceMax).toLocaleString()}</p>
+                  </form>
+                </div>
+              )}
+
+              {/* Availability Filter — real toggle */}
               <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-brand-400">
                   Stock Status
                 </h4>
-                <div className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
-                  <input type="checkbox" defaultChecked className="rounded border-slate-300 dark:border-slate-700 text-sky-600 dark:text-brand-500" readOnly />
-                  <span>In Stock (Shop 1, 2 & WH)</span>
-                </div>
+                <Link
+                  href={buildHref({ stock: stockOnly ? null : '1' })}
+                  className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-colors ${
+                    stockOnly
+                      ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950 font-bold shadow-xs'
+                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center text-[9px] shrink-0 ${stockOnly ? 'bg-white text-sky-700 border-white dark:text-navy-900 font-black' : 'border-slate-400 dark:border-slate-500'}`}>{stockOnly ? '✓' : ''}</span>
+                  <span>In Stock only</span>
+                </Link>
               </div>
             </div>
           </aside>
@@ -304,7 +393,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                 </span>
                 <div className="flex items-center gap-1">
                   <Link
-                    href={`/category/${category.slug}?sort=featured${brandFilter ? `&brand=${brandFilter}` : ''}`}
+                    href={buildHref({ sort: null })}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                       sortBy === 'featured'
                         ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950 shadow-xs'
@@ -314,7 +403,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                     Featured
                   </Link>
                   <Link
-                    href={`/category/${category.slug}?sort=price_asc${brandFilter ? `&brand=${brandFilter}` : ''}`}
+                    href={buildHref({ sort: 'price_asc' })}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                       sortBy === 'price_asc'
                         ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950 shadow-xs'
@@ -324,7 +413,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                     Price: Low to High
                   </Link>
                   <Link
-                    href={`/category/${category.slug}?sort=price_desc${brandFilter ? `&brand=${brandFilter}` : ''}`}
+                    href={buildHref({ sort: 'price_desc' })}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                       sortBy === 'price_desc'
                         ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950 shadow-xs'

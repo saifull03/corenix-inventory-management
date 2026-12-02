@@ -222,6 +222,29 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
   const [specs, setSpecs] = useState<Record<string, string>>(() => initial?.specs ?? {});
   const [specSearch, setSpecSearch] = useState('');
   const [customSpecs, setCustomSpecs] = useState<Array<{ id: string; label: string; value: string; attribute_id?: number }>>(() => initial?.customSpecs ?? []);
+  const specFieldsCatRef = useRef<number | null>(null);
+
+  // For categories with no official spec template, load the spec fields that
+  // products in this category actually use, as ready-made input rows.
+  const loadCategorySpecFields = async (catId: number, force = false) => {
+    if (!catId) return;
+    if (!force && specFieldsCatRef.current === catId) return;
+    specFieldsCatRef.current = catId;
+    try {
+      const res = await fetch(`/api/admin/category-spec-fields?category_id=${catId}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const labels: string[] = Array.isArray(data.fields) ? data.fields : [];
+      if (!labels.length) return;
+      setCustomSpecs((prev) => {
+        const have = new Set(prev.map((r) => r.label.trim().toLowerCase()).filter(Boolean));
+        const additions = labels
+          .filter((l) => !have.has(l.trim().toLowerCase()))
+          .map((l) => ({ id: `auto-${catId}-${l}`, label: l, value: '' }));
+        return [...prev, ...additions];
+      });
+    } catch { /* fields are a convenience; custom rows still work */ }
+  };
   const [categorySearch, setCategorySearch] = useState('');
   const [selectedParentSlug, setSelectedParentSlug] = useState<string | null>(null);
 
@@ -245,6 +268,15 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
   };
 
   // Load Categories & Brands
+  useEffect(() => {
+    const catId = Number((formData as any).category_id);
+    if (!catId) return;
+    const dbCat: any = (categories as any[]).find((c: any) => String(c.id) === String(catId));
+    const tmpl = getCategorySpecTemplate(catId, dbCat?.slug, dbCat?.name);
+    if (!tmpl) loadCategorySpecFields(catId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [(formData as any).category_id]);
+
   useEffect(() => {
     fetch('/api/categories').then(r => r.json()).then(d => { if (d.categories) setCategories(d.categories); }).catch(() => {});
     fetch('/api/brands').then(r => r.json()).then(d => { if (d.brands) setBrands(d.brands); }).catch(() => {});
@@ -1365,12 +1397,21 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
               </div>
 
               {!template ? (
-                <div className="text-center py-12 rounded-2xl border border-dashed border-slate-700 bg-slate-900/50">
+                <div className="text-center py-8 rounded-2xl border border-dashed border-slate-700 bg-slate-900/50 px-4">
                   <div className="text-3xl mb-2">⚙️</div>
-                  <p className="font-bold text-slate-300">Custom Category Specifications</p>
+                  <p className="font-bold text-slate-300">Spec Fields for {catName}</p>
                   <p className="text-slate-500 text-[11px] mt-1 max-w-md mx-auto">
-                    Select a hardware category in Tab 2 or add custom key-value specification attributes below.
+                    This category has no official template, so its input fields below are loaded from the
+                    specifications of products already in this category. Fill the ones that apply,
+                    or add your own with “Add Custom Field”.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => loadCategorySpecFields(Number(catId), true)}
+                    className="mt-3 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-brand-300 hover:text-white font-bold text-[11px] border border-slate-700 transition-colors"
+                  >
+                    Reload {catName} Spec Fields
+                  </button>
                 </div>
               ) : (
                 <div className="space-y-6">
