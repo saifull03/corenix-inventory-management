@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { query, queryOne } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
-import { createRedirect, isValidRedirectTarget } from '@/lib/redirects';
+import { createRedirect, isValidRedirectTarget, logDeletedProduct } from '@/lib/redirects';
 
 // POST /api/products/bulk  { action: 'archive' | 'delete', ids: number[], redirectTo?: string }
 // Bulk actions for the admin product list multi-select.
@@ -61,14 +61,23 @@ export async function POST(req: NextRequest) {
     const deletedIds: number[] = [];
     const blocked: { id: number; name: string }[] = [];
     for (const productId of ids) {
-      const product = await queryOne<any>(`SELECT id, name, slug FROM products WHERE id = ?`, [productId]);
+      const product = await queryOne<any>(`SELECT id, name, slug, sku FROM products WHERE id = ?`, [productId]);
       if (!product) continue;
       try {
         await query(`DELETE FROM products WHERE id = ?`, [productId]);
         deletedIds.push(productId);
-        if (redirectTo && isValidRedirectTarget(redirectTo, product.slug)) {
-          await createRedirect(product.slug, redirectTo);
+        const appliedRedirect =
+          redirectTo && isValidRedirectTarget(redirectTo, product.slug) ? redirectTo : null;
+        if (appliedRedirect) {
+          await createRedirect(product.slug, appliedRedirect);
         }
+        await logDeletedProduct({
+          productId: product.id,
+          name: product.name,
+          sku: product.sku,
+          slug: product.slug,
+          redirectTarget: appliedRedirect,
+        });
       } catch (error: any) {
         const msg = String(error?.message || '');
         if (error?.code === '23503' || msg.includes('violates foreign key constraint')) {

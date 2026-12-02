@@ -66,6 +66,47 @@ export async function listRedirects() {
   );
 }
 
+// ── Deleted products log ──────────────────────────────────────────────────
+// A permanently deleted product leaves no row in `products`, so deletions
+// are recorded here to power the admin "Archived & Deleted" list.
+
+let deletedTableEnsured = false;
+
+export async function ensureDeletedLogTable() {
+  if (deletedTableEnsured) return;
+  await query(
+    `CREATE TABLE IF NOT EXISTS deleted_products_log (
+      id SERIAL PRIMARY KEY,
+      product_id INTEGER,
+      name VARCHAR(500),
+      sku VARCHAR(120),
+      slug VARCHAR(255),
+      redirect_target VARCHAR(500),
+      deleted_at TIMESTAMPTZ DEFAULT NOW()
+    )`
+  );
+  deletedTableEnsured = true;
+}
+
+export async function logDeletedProduct(entry: {
+  productId: number;
+  name?: string | null;
+  sku?: string | null;
+  slug?: string | null;
+  redirectTarget?: string | null;
+}) {
+  try {
+    await ensureDeletedLogTable();
+    await query(
+      `INSERT INTO deleted_products_log (product_id, name, sku, slug, redirect_target)
+       VALUES (?, ?, ?, ?, ?)`,
+      [entry.productId, entry.name ?? null, entry.sku ?? null, entry.slug ?? null, entry.redirectTarget ?? null]
+    );
+  } catch {
+    // Logging must never break the delete itself.
+  }
+}
+
 export async function deleteRedirectById(id: number) {
   await ensureRedirectsTable();
   await query(`DELETE FROM product_redirects WHERE id = ?`, [id]);

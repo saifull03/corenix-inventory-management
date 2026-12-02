@@ -128,6 +128,15 @@ export default function ProductsManager({ initialProducts }: Props) {
   const [showRedirectsModal, setShowRedirectsModal] = useState(false);
   const [redirectsList, setRedirectsList] = useState<{ id: number; source_slug: string; target_url: string }[]>([]);
   const [redirectsLoading, setRedirectsLoading] = useState(false);
+  // Archived & Deleted viewer
+  const [showArchiveModal, setShowArchiveModal] = useState(false);
+  const [archiveTab, setArchiveTab] = useState<'archived' | 'deleted'>('archived');
+  const [archiveData, setArchiveData] = useState<{
+    archived: { id: number; name: string; sku: string; slug: string; updated_at: string; redirect_target: string | null }[];
+    deleted: { product_id: number | null; name: string | null; sku: string | null; slug: string; deleted_at: string; redirect_target: string | null; source: string }[];
+  }>({ archived: [], deleted: [] });
+  const [archiveLoading, setArchiveLoading] = useState(false);
+  const [confirmDeleteArchivedId, setConfirmDeleteArchivedId] = useState<number | null>(null);
 
   // Extract unique categories & brands for dropdown filters
   const categoriesList = useMemo(() => {
@@ -430,6 +439,66 @@ export default function ProductsManager({ initialProducts }: Props) {
     }
   };
 
+  // ── Archived & Deleted viewer ──
+  const loadArchiveData = async () => {
+    setArchiveLoading(true);
+    try {
+      const res = await fetch('/api/products/archive-list');
+      const data = await res.json();
+      setArchiveData({ archived: data.archived || [], deleted: data.deleted || [] });
+    } catch {
+      setArchiveData({ archived: [], deleted: [] });
+    } finally {
+      setArchiveLoading(false);
+    }
+  };
+
+  const openArchiveViewer = () => {
+    setShowArchiveModal(true);
+    setConfirmDeleteArchivedId(null);
+    loadArchiveData();
+  };
+
+  const handleRestoreArchived = async (id: number) => {
+    try {
+      const res = await fetch(`/api/products/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'published' }),
+      });
+      if (!res.ok) throw new Error('Failed to restore product');
+      setArchiveData(prev => ({ ...prev, archived: prev.archived.filter(p => p.id !== id) }));
+      setProducts(prev => prev.map(p => (p.id === id ? { ...p, status: 'published' } : p)));
+      setToastMessage('Product restored and published again ✅');
+      setTimeout(() => setToastMessage(null), 3000);
+    } catch (err: any) {
+      alert('Error restoring product: ' + err.message);
+    }
+  };
+
+  const handleDeleteArchived = async (id: number) => {
+    try {
+      const res = await fetch(`/api/products/${id}?permanent=1`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to delete product');
+      setConfirmDeleteArchivedId(null);
+      setToastMessage('Product deleted permanently ✅');
+      setTimeout(() => setToastMessage(null), 3000);
+      loadArchiveData();
+      setProducts(prev => prev.filter(p => p.id !== id));
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const fmtDate = (iso?: string | null) => {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    return isNaN(d.getTime())
+      ? '—'
+      : d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  };
+
   // Shared redirect-target picker used by the bulk delete & archive modals
   const renderRedirectPicker = () => (
     <div className="rounded-xl bg-slate-50 dark:bg-navy-950/60 border border-slate-200 dark:border-slate-800 px-4 py-3 space-y-2.5">
@@ -624,6 +693,14 @@ export default function ProductsManager({ initialProducts }: Props) {
         >
           <ExternalLink className="w-4 h-4" />
           <span>URL Redirects</span>
+        </button>
+        <button
+          type="button"
+          onClick={openArchiveViewer}
+          className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 font-bold text-xs flex items-center gap-2 transition-colors cursor-pointer"
+        >
+          <Archive className="w-4 h-4" />
+          <span>Archived &amp; Deleted</span>
         </button>
       </div>
 
@@ -1294,6 +1371,154 @@ export default function ProductsManager({ initialProducts }: Props) {
           </div>
         )}
       </div>
+
+      {/* Archived & Deleted Viewer Modal */}
+      {showArchiveModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm px-4">
+          <div className="w-full max-w-2xl rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4 max-h-[85vh] flex flex-col">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <h3 className="text-base font-black text-slate-900 dark:text-white">Archived &amp; Deleted Products</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Products that are archived or permanently deleted, and where each product&apos;s old URL redirects to.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowArchiveModal(false)}
+                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Tabs */}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setArchiveTab('archived')}
+                className={`px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  archiveTab === 'archived'
+                    ? 'bg-amber-500 text-white'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300'
+                }`}
+              >
+                Archived ({archiveData.archived.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setArchiveTab('deleted')}
+                className={`px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  archiveTab === 'deleted'
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300'
+                }`}
+              >
+                Deleted ({archiveData.deleted.length})
+              </button>
+            </div>
+
+            <div className="overflow-y-auto space-y-2 pr-1">
+              {archiveLoading ? (
+                <div className="flex items-center justify-center py-10">
+                  <Loader2 className="w-6 h-6 animate-spin text-brand-500" />
+                </div>
+              ) : archiveTab === 'archived' ? (
+                archiveData.archived.length === 0 ? (
+                  <p className="text-xs text-slate-500 dark:text-slate-400 text-center py-10">
+                    No archived products right now.
+                  </p>
+                ) : (
+                  archiveData.archived.map(p => (
+                    <div
+                      key={p.id}
+                      className="flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950/50 px-3.5 py-2.5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-bold text-slate-800 dark:text-slate-100">{p.name}</p>
+                        <p className="truncate text-[11px] font-mono text-slate-400">
+                          {p.sku} · /product/{p.slug}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Archived: {fmtDate(p.updated_at)} ·{' '}
+                          {p.redirect_target ? (
+                            <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                              Redirects → {p.redirect_target}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">No redirect</span>
+                          )}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleRestoreArchived(p.id)}
+                          className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                        >
+                          Restore
+                        </button>
+                        {confirmDeleteArchivedId === p.id ? (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteArchived(p.id)}
+                            className="px-2.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                          >
+                            Confirm Delete?
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteArchivedId(p.id)}
+                            className="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )
+              ) : archiveData.deleted.length === 0 ? (
+                <p className="text-xs text-slate-500 dark:text-slate-400 text-center py-10">
+                  No permanently deleted products recorded yet. Deletions from now on will appear here.
+                </p>
+              ) : (
+                archiveData.deleted.map((p, i) => (
+                  <div
+                    key={`${p.slug}-${i}`}
+                    className="flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950/50 px-3.5 py-2.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-bold text-slate-800 dark:text-slate-100">
+                        {p.name || p.slug}
+                        {p.source === 'redirect' && (
+                          <span className="ml-2 rounded bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 text-[9px] font-bold text-slate-500 dark:text-slate-300">
+                            KNOWN FROM ITS REDIRECT
+                          </span>
+                        )}
+                      </p>
+                      <p className="truncate text-[11px] font-mono text-slate-400">
+                        {p.sku ? `${p.sku} · ` : ''}/product/{p.slug}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Deleted: {fmtDate(p.deleted_at)} ·{' '}
+                        {p.redirect_target ? (
+                          <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                            Redirects → {p.redirect_target}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">No redirect</span>
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Bulk Archive Confirmation Modal */}
       {showBulkArchiveModal && (

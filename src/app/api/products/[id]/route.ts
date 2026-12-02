@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { query, queryOne } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
-import { createRedirect, isValidRedirectTarget, removeRedirectForSlug } from '@/lib/redirects';
+import { createRedirect, isValidRedirectTarget, removeRedirectForSlug, logDeletedProduct } from '@/lib/redirects';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -461,7 +461,7 @@ export async function DELETE(req: NextRequest, { params }: RouteContext) {
 
     // The product's current slug is needed both for redirect validation and
     // as the redirect source once the product is gone.
-    const current = await queryOne<any>(`SELECT id, slug FROM products WHERE id = ?`, [productId]);
+    const current = await queryOne<any>(`SELECT id, slug, name, sku FROM products WHERE id = ?`, [productId]);
     if (!current) {
       return NextResponse.json({ error: 'Product not found' }, { status: 404 });
     }
@@ -505,6 +505,14 @@ export async function DELETE(req: NextRequest, { params }: RouteContext) {
       if (redirectTo) {
         await createRedirect(current.slug, redirectTo);
       }
+
+      await logDeletedProduct({
+        productId,
+        name: current.name,
+        sku: current.sku,
+        slug: current.slug,
+        redirectTarget: redirectTo,
+      });
 
       revalidatePath('/', 'page');
       return NextResponse.json({
@@ -568,6 +576,12 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
     values.push(productId);
 
     await query(`UPDATE products SET ${updates.join(', ')} WHERE id = ?`, values);
+
+    // Re-publishing a product gives it ownership of its URL again.
+    if (body.status === 'published') {
+      const row = await queryOne<any>(`SELECT slug FROM products WHERE id = ?`, [productId]);
+      if (row?.slug) await removeRedirectForSlug(row.slug);
+    }
 
     // Audit log
     await logAudit({
