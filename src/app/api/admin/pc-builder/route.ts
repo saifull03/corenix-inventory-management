@@ -18,7 +18,7 @@ export async function GET() {
     await ensurePcBuilderConfigTable();
     const [categories, selections] = await Promise.all([
       query<any[]>(
-        `SELECT c.id, c.parent_id, c.name, c.slug, c.order_index,
+        `SELECT c.id, c.parent_id, c.name, c.slug, c.image, c.order_index,
                 (SELECT COUNT(*) FROM products WHERE category_id = c.id) as product_count
          FROM categories c
          ORDER BY c.order_index ASC, c.name ASC`
@@ -54,14 +54,31 @@ export async function PUT(req: NextRequest) {
     // or { categoryIds: number[], subcategoryIds: number[] }.
     let selections: PcBuilderSelection[] = [];
 
+    // Only allow safe image references: local uploads, absolute paths and
+    // http(s) URLs. Anything else (data:, javascript:, ...) is dropped.
+    const cleanImageUrl = (value: any): string | null => {
+      if (typeof value !== 'string') return null;
+      const url = value.trim().slice(0, 1000);
+      if (!url) return null;
+      if (url.startsWith('/') && !url.startsWith('//')) return url;
+      if (/^https?:\/\//i.test(url)) return url;
+      return null;
+    };
+
     if (Array.isArray(body.selections)) {
       selections = body.selections
-        .map((s: any) => ({
+        .map((s: any, index: number) => ({
           category_id: Number(s?.category_id ?? s?.categoryId),
           subcategory_id:
             s?.subcategory_id === null || s?.subcategory_id === undefined
               ? null
               : Number(s.subcategory_id),
+          image_url: cleanImageUrl(s?.image_url ?? s?.imageUrl),
+          // Array position is the display order unless one is supplied.
+          display_order:
+            s?.display_order === null || s?.display_order === undefined
+              ? index
+              : Number(s.display_order),
         }))
         .filter(
           (s: PcBuilderSelection) =>
@@ -98,7 +115,9 @@ export async function PUT(req: NextRequest) {
         }
         for (const subId of subcategoryIds) {
           const parentId = parentById.get(subId);
-          if (parentId) selections.push({ category_id: parentId, subcategory_id: subId });
+          if (parentId) {
+            selections.push({ category_id: parentId, subcategory_id: subId, image_url: null, display_order: selections.length });
+          }
         }
       }
       // Categories selected with no subcategory selected under them are
@@ -106,7 +125,7 @@ export async function PUT(req: NextRequest) {
       const coveredCategories = new Set(selections.map((s) => s.category_id));
       for (const catId of categoryIds) {
         if (!coveredCategories.has(catId)) {
-          selections.push({ category_id: catId, subcategory_id: null });
+          selections.push({ category_id: catId, subcategory_id: null, image_url: null, display_order: selections.length });
         }
       }
     }
@@ -128,7 +147,8 @@ export async function PUT(req: NextRequest) {
       });
     }
 
-    // De-duplicate.
+    // De-duplicate, then normalise display order to 0..n-1 following the
+    // order the admin arranged the selections in.
     const seen = new Set<string>();
     selections = selections.filter((s) => {
       const key = `${s.category_id}:${s.subcategory_id ?? ''}`;
@@ -136,26 +156,39 @@ export async function PUT(req: NextRequest) {
       seen.add(key);
       return true;
     });
+    selections = [...selections]
+      .sort((a, b) => a.display_order - b.display_order)
+      .map((s, index) => ({ ...s, display_order: index }));
 
     const saved = await withTransaction(async (connection) => {
       await connection.query(`DELETE FROM pc_builder_category_selections`, []);
       for (const sel of selections) {
         await connection.query(
-          `INSERT INTO pc_builder_category_selections (category_id, subcategory_id) VALUES (?, ?)`,
-          [sel.category_id, sel.subcategory_id]
+          `INSERT INTO pc_builder_category_selections (category_id, subcategory_id, image_url, display_order) VALUES (?, ?, ?, ?)`,
+          [sel.category_id, sel.subcategory_id, sel.image_url, sel.display_order]
         );
       }
       const [rows] = await connection.query<any[]>(
-        `SELECT category_id, subcategory_id FROM pc_builder_category_selections ORDER BY category_id ASC, subcategory_id ASC NULLS FIRST, id ASC`,
+        `SELECT category_id, subcategory_id, image_url, display_order FROM pc_builder_category_selections ORDER BY display_order ASC, id ASC`,
         []
       );
       return (rows || []).map((r: any) => ({
         category_id: Number(r.category_id),
         subcategory_id: r.subcategory_id === null || r.subcategory_id === undefined ? null : Number(r.subcategory_id),
+        image_url: r.image_url ? String(r.image_url) : null,
+        display_order: Number(r.display_order ?? 0),
       }));
     });
 
-    if (saved.length !== selections.length) {
+    if (
+      saved.length !== selections.length ||
+      saved.some(
+        (s, i) =>
+          s.category_id !== selections[i].category_id ||
+          s.subcategory_id !== selections[i].subcategory_id ||
+          s.image_url !== selections[i].image_url
+      )
+    ) {
       throw new Error('The selected categories could not be verified after saving.');
     }
 

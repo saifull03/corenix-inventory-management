@@ -58,6 +58,9 @@ interface ComponentSlot {
   // in the category appear automatically.
   categoryIds?: number[];
   categorySlug?: string;
+  // Admin-chosen icon/image for this slot (Admin → PC Builder). When set
+  // it is shown instead of the built-in icon.
+  imageUrl?: string | null;
 }
 
 // Icon / required / wattage defaults for slots built from the admin's
@@ -206,6 +209,7 @@ export default function PcBuilderPage() {
                 baseWattage: meta.baseWattage,
                 categoryIds: Array.isArray(s.category_ids) ? s.category_ids.map(Number) : [Number(s.category_id)],
                 categorySlug: s.category_slug || '',
+                imageUrl: s.image_url || null,
               } as ComponentSlot;
             })
           );
@@ -992,12 +996,17 @@ export default function PcBuilderPage() {
                 <div className="flex items-center justify-between gap-3">
                   {/* Left: Slot Type */}
                   <div className="flex items-center gap-2.5 w-48 sm:w-56 flex-shrink-0">
-                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden ${
                       slot.product
                         ? 'bg-sky-50 text-sky-600 dark:bg-brand-500/10 dark:text-brand-400 border border-sky-100 dark:border-brand-500/30'
                         : 'bg-slate-100 dark:bg-slate-800/80 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700/60'
                     }`}>
-                      <Icon className="w-4 h-4" />
+                      {slot.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={slot.imageUrl} alt="" width={32} height={32} className="w-full h-full object-contain p-0.5" loading="lazy" decoding="async" />
+                      ) : (
+                        <Icon className="w-4 h-4" />
+                      )}
                     </div>
                     <div className="min-w-0">
                       <span className="text-xs font-bold text-slate-900 dark:text-white block truncate">
@@ -1111,8 +1120,13 @@ export default function PcBuilderPage() {
               {/* Modal Header */}
               <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-navy-950/40">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 dark:bg-brand-500/10 dark:text-brand-400 border border-sky-200 dark:border-brand-500/30 flex items-center justify-center flex-shrink-0">
-                    <activeSlotObj.icon className="w-5 h-5" />
+                  <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 dark:bg-brand-500/10 dark:text-brand-400 border border-sky-200 dark:border-brand-500/30 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                    {activeSlotObj.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={activeSlotObj.imageUrl} alt="" width={40} height={40} className="w-full h-full object-contain p-0.5" />
+                    ) : (
+                      <activeSlotObj.icon className="w-5 h-5" />
+                    )}
                   </div>
                   <div>
                     <h3 className="text-base font-bold text-slate-900 dark:text-white">

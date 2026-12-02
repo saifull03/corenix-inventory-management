@@ -1,13 +1,26 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, ChevronDown, ChevronRight, Cpu, Save, Search } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Cpu,
+  GripVertical,
+  ImagePlus,
+  Save,
+  Search,
+  Trash2,
+} from 'lucide-react';
 
 interface Category {
   id: number;
   parent_id: number | null;
   name: string;
   slug: string;
+  image?: string | null;
   product_count?: number | string;
 }
 
@@ -16,17 +29,31 @@ interface Selection {
   subcategory_id: number | null;
 }
 
+interface SlotState extends Selection {
+  image_url: string | null;
+}
+
+const slotKeyOf = (s: Selection) => `${s.category_id}:${s.subcategory_id ?? 'whole'}`;
+
 export default function PcBuilderConfigManager() {
   const [categories, setCategories] = useState<Category[]>([]);
   // Selected top-level categories and selected subcategories (by id).
   const [selectedCategories, setSelectedCategories] = useState<Set<number>>(new Set());
   const [selectedSubcategories, setSelectedSubcategories] = useState<Set<number>>(new Set());
+  // Ordered visual state for the selected slots: display order + image.
+  // This is what the drag-and-drop preview edits, and what Save persists.
+  const [slotsState, setSlotsState] = useState<SlotState[]>([]);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [draggedKey, setDraggedKey] = useState<string | null>(null);
+  const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+  const [urlDrafts, setUrlDrafts] = useState<Record<string, string>>({});
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadTargetKeyRef = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -42,14 +69,17 @@ export default function PcBuilderConfigManager() {
           parent_id: c.parent_id === null || c.parent_id === undefined ? null : Number(c.parent_id),
         }))
       );
-      const selections: Selection[] = (data.selections || []).map((s: any) => ({
+      const selections: SlotState[] = (data.selections || []).map((s: any) => ({
         category_id: Number(s.category_id),
         subcategory_id: s.subcategory_id === null || s.subcategory_id === undefined ? null : Number(s.subcategory_id),
+        image_url: s.image_url ? String(s.image_url) : null,
       }));
       setSelectedCategories(new Set(selections.map((s) => s.category_id)));
       setSelectedSubcategories(
         new Set(selections.map((s) => s.subcategory_id).filter((id): id is number => id !== null))
       );
+      // Server returns selections in saved display order — keep it exactly.
+      setSlotsState(selections);
       setExpanded(new Set(selections.map((s) => s.category_id)));
     } catch (e: any) {
       setError(e.message || 'Unable to load PC Builder configuration.');
@@ -60,6 +90,11 @@ export default function PcBuilderConfigManager() {
 
   useEffect(() => { load(); }, [load]);
 
+  const categoryById = useMemo(
+    () => new Map(categories.map((c) => [c.id, c])),
+    [categories]
+  );
+
   const topCategories = useMemo(
     () => categories.filter((c) => c.parent_id === null),
     [categories]
@@ -69,6 +104,42 @@ export default function PcBuilderConfigManager() {
     (categoryId: number) => categories.filter((c) => c.parent_id === categoryId),
     [categories]
   );
+
+  const buildSelectionsFromSets = useCallback((): Selection[] => {
+    const selections: Selection[] = [];
+    selectedCategories.forEach((catId) => {
+      const chosenSubs = subcategoriesOf(catId).filter((s) => selectedSubcategories.has(s.id));
+      if (chosenSubs.length) {
+        chosenSubs.forEach((s) => selections.push({ category_id: catId, subcategory_id: s.id }));
+      } else {
+        selections.push({ category_id: catId, subcategory_id: null });
+      }
+    });
+    return selections;
+  }, [selectedCategories, selectedSubcategories, subcategoriesOf]);
+
+  // Keep the visual slot list in sync with the checkbox selection:
+  // surviving slots keep their arranged order and image, newly selected
+  // ones are appended, deselected ones are removed.
+  const desiredSelections = useMemo(() => buildSelectionsFromSets(), [buildSelectionsFromSets]);
+  const desiredKeysSignature = desiredSelections.map(slotKeyOf).join(',');
+  useEffect(() => {
+    setSlotsState((prev) => {
+      const desiredByKey = new Map(desiredSelections.map((s) => [slotKeyOf(s), s]));
+      const prevKeys = prev.map(slotKeyOf);
+      const sameSet =
+        prevKeys.length === desiredSelections.length &&
+        prevKeys.every((k) => desiredByKey.has(k));
+      if (sameSet) return prev;
+      const survivors = prev.filter((s) => desiredByKey.has(slotKeyOf(s)));
+      const survivorKeys = new Set(survivors.map(slotKeyOf));
+      const additions = desiredSelections
+        .filter((s) => !survivorKeys.has(slotKeyOf(s)))
+        .map((s) => ({ ...s, image_url: null }));
+      return [...survivors, ...additions];
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [desiredKeysSignature]);
 
   const toggleCategory = (categoryId: number) => {
     setMessage('');
@@ -152,32 +223,107 @@ export default function PcBuilderConfigManager() {
         if (sub) subs.add(sub.id);
       }
     }
+    setSlotsState([]);
     setSelectedCategories(cats);
     setSelectedSubcategories(subs);
     setExpanded(new Set(cats));
   };
 
-  const buildSelections = (): Selection[] => {
-    const selections: Selection[] = [];
-    selectedCategories.forEach((catId) => {
-      const chosenSubs = subcategoriesOf(catId).filter((s) => selectedSubcategories.has(s.id));
-      if (chosenSubs.length) {
-        chosenSubs.forEach((s) => selections.push({ category_id: catId, subcategory_id: s.id }));
-      } else {
-        selections.push({ category_id: catId, subcategory_id: null });
-      }
+  // ---- Visual arrangement (drag-and-drop + arrow buttons) ----
+
+  const reorderSlots = (sourceKey: string, targetKey: string) => {
+    if (sourceKey === targetKey) return;
+    setSlotsState((prev) => {
+      const sourceIndex = prev.findIndex((s) => slotKeyOf(s) === sourceKey);
+      const targetIndex = prev.findIndex((s) => slotKeyOf(s) === targetKey);
+      if (sourceIndex < 0 || targetIndex < 0) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(sourceIndex, 1);
+      next.splice(targetIndex, 0, moved);
+      return next;
     });
-    return selections;
   };
 
-  const slotCount = buildSelections().length;
+  const moveSlot = (key: string, direction: -1 | 1) => {
+    setMessage('');
+    setSlotsState((prev) => {
+      const index = prev.findIndex((s) => slotKeyOf(s) === key);
+      const target = index + direction;
+      if (index < 0 || target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      next.splice(target, 0, moved);
+      return next;
+    });
+  };
+
+  // ---- Per-slot image upload / replace / remove ----
+
+  const setSlotImage = (key: string, imageUrl: string | null) => {
+    setSlotsState((prev) =>
+      prev.map((s) => (slotKeyOf(s) === key ? { ...s, image_url: imageUrl } : s))
+    );
+  };
+
+  const startUploadFor = (key: string) => {
+    uploadTargetKeyRef.current = key;
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    const key = uploadTargetKeyRef.current;
+    event.target.value = '';
+    uploadTargetKeyRef.current = null;
+    if (!file || !key) return;
+    setUploadingKey(key);
+    setError('');
+    setMessage('');
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('folder', 'categories');
+      const res = await fetch('/api/admin/upload', { method: 'POST', body: form });
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.url) {
+        throw new Error(data.error || 'Image upload failed.');
+      }
+      // Preview updates immediately; it is persisted when Save is pressed.
+      setSlotImage(key, data.url);
+      setUrlDrafts((d) => ({ ...d, [key]: data.url }));
+    } catch (e: any) {
+      setError(e.message || 'Image upload failed.');
+    } finally {
+      setUploadingKey(null);
+    }
+  };
+
+  // ---- Save ----
+
+  const buildSaveSelections = (): Array<Selection & { image_url: string | null; display_order: number }> => {
+    const desired = buildSelectionsFromSets();
+    const desiredByKey = new Map(desired.map((s) => [slotKeyOf(s), s]));
+    const stateByKey = new Map(slotsState.map((s) => [slotKeyOf(s), s]));
+    const ordered: Selection[] = [
+      ...slotsState.filter((s) => desiredByKey.has(slotKeyOf(s))),
+      ...desired.filter((s) => !stateByKey.has(slotKeyOf(s))),
+    ];
+    return ordered.map((s, index) => ({
+      category_id: s.category_id,
+      subcategory_id: s.subcategory_id,
+      image_url: stateByKey.get(slotKeyOf(s))?.image_url ?? null,
+      display_order: index,
+    }));
+  };
+
+  const slotCount = desiredSelections.length;
 
   const save = async () => {
     setSaving(true);
     setMessage('');
     setError('');
     try {
-      const selections = buildSelections();
+      const selections = buildSaveSelections();
       const res = await fetch('/api/admin/pc-builder', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -186,9 +332,12 @@ export default function PcBuilderConfigManager() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Unable to save PC Builder configuration.');
+      setSlotsState(
+        selections.map((s) => ({ category_id: s.category_id, subcategory_id: s.subcategory_id, image_url: s.image_url }))
+      );
       setMessage(
         selections.length
-          ? `Saved. The PC Builder now shows ${selections.length} ${selections.length === 1 ? 'category' : 'categories'} and fills them automatically from the product catalogue.`
+          ? `Saved. The PC Builder now shows ${selections.length} ${selections.length === 1 ? 'category' : 'categories'} in this order, with the images shown in the preview.`
           : 'Saved. No categories are selected, so the PC Builder uses its built-in default slots.'
       );
     } catch (e: any) {
@@ -209,8 +358,27 @@ export default function PcBuilderConfigManager() {
     });
   }, [topCategories, search, subcategoriesOf]);
 
+  const slotDisplay = (slot: SlotState) => {
+    const rootId = slot.subcategory_id ?? slot.category_id;
+    const root = categoryById.get(rootId);
+    const parent = slot.subcategory_id ? categoryById.get(slot.category_id) : null;
+    return {
+      name: root?.name || `Category #${rootId}`,
+      parentName: parent?.name || null,
+      categoryImage: root?.image || null,
+    };
+  };
+
   return (
     <div className="max-w-6xl mx-auto space-y-6">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/svg+xml"
+        className="hidden"
+        onChange={handleFileChange}
+      />
+
       <header className="border-b border-slate-200 dark:border-slate-800 pb-5">
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-brand-400">
           <Cpu className="w-4 h-4" />
@@ -218,9 +386,10 @@ export default function PcBuilderConfigManager() {
         </div>
         <h1 className="mt-2 text-3xl font-black text-slate-900 dark:text-white">PC Builder categories</h1>
         <p className="mt-2 max-w-2xl text-sm text-slate-500 dark:text-slate-400">
-          Choose which categories and subcategories appear in the PC Builder. Products are filled in
-          automatically from the main catalogue by category — new products in a selected category or
-          subcategory appear on their own, with no manual product assignment.
+          Choose which categories and subcategories appear in the PC Builder, give each one an
+          icon/image, and drag them into the exact order customers will see. Products are filled in
+          automatically from the main catalogue by category — new products appear on their own, with
+          no manual product assignment.
         </p>
       </header>
 
@@ -345,6 +514,7 @@ export default function PcBuilderConfigManager() {
                     </div>
                     <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
                       Pick one, several, or all subcategories. If none are picked, the whole category is used as a single builder slot.
+                      Icons and ordering for each picked subcategory are set in the preview below.
                     </p>
                     <div className="grid gap-x-6 md:grid-cols-2">
                       {subs.map((sub) => {
@@ -377,6 +547,161 @@ export default function PcBuilderConfigManager() {
           })}
         </div>
       )}
+
+      {/* ---- Live visual preview + arrangement ---- */}
+      <section className="space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-black text-slate-900 dark:text-white">Arrange &amp; live preview</h2>
+            <p className="mt-1 max-w-2xl text-xs text-slate-500 dark:text-slate-400">
+              This is exactly how the slots will appear in the frontend PC Builder, in this order.
+              Drag a card by its handle (or use the arrows) to rearrange it, and upload an icon/image
+              for any category or subcategory. Everything here is only applied when you save.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={save}
+            disabled={saving || loading || slotsState.length === 0}
+            className="inline-flex items-center gap-2 bg-sky-700 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-sky-600 active:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-sky-400"
+          >
+            <Save className="h-4 w-4" />
+            {saving ? 'Saving…' : 'Save configuration'}
+          </button>
+        </div>
+
+        {slotsState.length === 0 ? (
+          <p className="border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500 dark:border-slate-700">
+            No categories selected yet. Tick categories above and they will appear here for arranging.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {slotsState.map((slot, index) => {
+              const key = slotKeyOf(slot);
+              const display = slotDisplay(slot);
+              const isUploading = uploadingKey === key;
+              return (
+                <div
+                  key={key}
+                  draggable
+                  onDragStart={() => setDraggedKey(key)}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    if (draggedKey) reorderSlots(draggedKey, key);
+                    setDraggedKey(null);
+                  }}
+                  onDragEnd={() => setDraggedKey(null)}
+                  className={`rounded-xl border bg-white px-3.5 py-2.5 shadow-2xs transition-all dark:bg-navy-900 ${
+                    draggedKey === key
+                      ? 'border-sky-400 opacity-50 dark:border-sky-500'
+                      : 'border-slate-200 dark:border-slate-700/80'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="flex cursor-grab items-center gap-1.5 text-slate-400 active:cursor-grabbing" title="Drag to reorder">
+                      <GripVertical className="h-4 w-4" />
+                      <span className="text-xs font-black text-slate-500 dark:text-slate-400">{index + 1}</span>
+                    </span>
+
+                    {/* Frontend-style slot icon / uploaded image */}
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-sky-100 bg-sky-50 text-sky-600 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-400">
+                      {slot.image_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={slot.image_url} alt="" width={40} height={40} className="h-full w-full object-contain p-0.5" />
+                      ) : (
+                        <Cpu className="h-5 w-5" />
+                      )}
+                    </span>
+
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">{display.name}</span>
+                      <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
+                        {display.parentName
+                          ? `Subcategory of ${display.parentName}`
+                          : 'Category'}
+                        {slot.image_url ? ' · custom image set' : ' · default icon'}
+                      </span>
+                    </span>
+
+                    <span className="hidden rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 sm:inline-block dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300">
+                      Choose {display.name}
+                    </span>
+
+                    <span className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => moveSlot(key, -1)}
+                        disabled={index === 0}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                        title="Move up"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveSlot(key, 1)}
+                        disabled={index === slotsState.length - 1}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                        title="Move down"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => startUploadFor(key)}
+                        disabled={isUploading}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 text-xs font-bold text-sky-700 transition-colors hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300"
+                        title={slot.image_url ? 'Replace image' : 'Upload icon/image'}
+                      >
+                        <ImagePlus className="h-3.5 w-3.5" />
+                        {isUploading ? 'Uploading…' : slot.image_url ? 'Replace' : 'Upload image'}
+                      </button>
+                      {display.categoryImage && display.categoryImage !== slot.image_url && (
+                        <button
+                          type="button"
+                          onClick={() => setSlotImage(key, display.categoryImage)}
+                          className="inline-flex h-8 items-center rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                          title="Use the image already set on this category"
+                        >
+                          Use category image
+                        </button>
+                      )}
+                      {slot.image_url && (
+                        <button
+                          type="button"
+                          onClick={() => { setSlotImage(key, null); setUrlDrafts((d) => ({ ...d, [key]: '' })); }}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/60 dark:text-rose-400"
+                          title="Remove image (back to default icon)"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </span>
+                  </div>
+
+                  {/* Paste-a-URL alternative to uploading */}
+                  <div className="mt-2 flex items-center gap-2 pl-10">
+                    <input
+                      value={urlDrafts[key] ?? slot.image_url ?? ''}
+                      onChange={(event) => setUrlDrafts((d) => ({ ...d, [key]: event.target.value }))}
+                      placeholder="…or paste an image URL (/uploads/… or https://…)"
+                      className="min-w-0 flex-1 border border-slate-200 bg-transparent px-2.5 py-1.5 text-xs outline-none transition-colors focus:border-sky-600 dark:border-slate-700"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setSlotImage(key, (urlDrafts[key] ?? '').trim() || null)}
+                      className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    >
+                      Apply URL
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
