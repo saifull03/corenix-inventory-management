@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Trash2, Save, Loader2, CheckCircle2, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Plus, Trash2, Save, Loader2, CheckCircle2, AlertCircle, Eye, EyeOff, Upload, X } from 'lucide-react';
+import { fileToImageDataUrl } from '@/components/admin/imageDataUrl';
 
 interface ValueState {
   key: string;
@@ -26,6 +27,31 @@ export default function AdminOptionsPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [newGroupName, setNewGroupName] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadTargetRef = useRef<{ groupKey: string; valueKey: string } | null>(null);
+  const [uploading, setUploading] = useState(false);
+
+  const startUploadFor = (groupKey: string, valueKey: string) => {
+    uploadTargetRef.current = { groupKey, valueKey };
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    const target = uploadTargetRef.current;
+    if (!file || !target) return;
+    setUploading(true);
+    try {
+      const url = await fileToImageDataUrl(file, 400);
+      updateValue(target.groupKey, target.valueKey, { image_url: url });
+      setMessage(null);
+    } catch (e: any) {
+      setMessage({ type: 'error', text: e.message || 'Image upload failed.' });
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -123,6 +149,7 @@ export default function AdminOptionsPage() {
 
   return (
     <div className="space-y-6">
+      <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
       <div>
         <h1 className="text-2xl font-black text-slate-900 dark:text-white">Product Options</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-3xl">
@@ -160,12 +187,36 @@ export default function AdminOptionsPage() {
                     <span className={`flex-1 min-w-[180px] text-sm font-medium ${v.is_visible ? 'text-slate-800 dark:text-slate-100' : 'text-slate-400 line-through'}`}>
                       {v.label}
                     </span>
+                    {v.image_url && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={v.image_url} alt={v.label} className="w-9 h-9 rounded-lg object-cover border border-slate-200 dark:border-slate-700 flex-shrink-0" />
+                    )}
                     <input
-                      value={v.image_url}
+                      value={v.image_url.startsWith('data:') ? '' : v.image_url}
                       onChange={(e) => updateValue(g.key, v.key, { image_url: e.target.value })}
-                      placeholder="Swatch / image URL (optional)"
-                      className="h-9 w-72 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-navy-900 px-2.5 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2340D0]"
+                      placeholder={v.image_url.startsWith('data:') ? 'Uploaded swatch' : 'Swatch / image URL (optional)'}
+                      className="h-9 w-56 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-navy-900 px-2.5 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2340D0]"
                     />
+                    <button
+                      type="button"
+                      onClick={() => startUploadFor(g.key, v.key)}
+                      disabled={uploading}
+                      className="flex items-center gap-1 h-9 px-2.5 rounded-lg bg-slate-900 dark:bg-slate-700 text-white text-xs font-bold flex-shrink-0 hover:bg-slate-700 disabled:opacity-60"
+                      title="Upload an image from your device"
+                    >
+                      {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                      Upload
+                    </button>
+                    {v.image_url && (
+                      <button
+                        type="button"
+                        onClick={() => updateValue(g.key, v.key, { image_url: '' })}
+                        className="w-8 h-9 flex items-center justify-center text-slate-400 hover:text-rose-500 flex-shrink-0"
+                        title="Remove image"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => updateValue(g.key, v.key, { is_visible: !v.is_visible })}

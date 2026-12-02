@@ -50,6 +50,8 @@ export async function ensureProductOptionsTables(): Promise<void> {
   await query(`CREATE INDEX IF NOT EXISTS idx_product_options_product ON product_options(product_id)`);
   await query(`CREATE INDEX IF NOT EXISTS idx_product_option_values_option ON product_option_values(option_id)`);
   await query(`ALTER TABLE product_option_values ADD COLUMN IF NOT EXISTS quantity INTEGER`);
+  // image_url holds uploaded images as data URLs, which exceed VARCHAR(500)
+  await query(`ALTER TABLE product_option_values ALTER COLUMN image_url TYPE TEXT`);
   await query(`
     CREATE TABLE IF NOT EXISTS option_library_groups (
       id SERIAL PRIMARY KEY,
@@ -68,6 +70,7 @@ export async function ensureProductOptionsTables(): Promise<void> {
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       UNIQUE (group_id, label)
     )`);
+  await query(`ALTER TABLE option_library_values ALTER COLUMN image_url TYPE TEXT`);
   ensured = true;
 }
 
@@ -111,9 +114,15 @@ function cleanText(v: unknown, max: number): string {
 }
 
 function cleanImageUrl(v: unknown): string | null {
-  const s = String(v ?? '').trim().slice(0, 500);
-  if (!s) return null;
-  if (s.startsWith('https://') || s.startsWith('http://') || s.startsWith('/') || s.startsWith('data:image/')) return s;
+  const raw = String(v ?? '').trim();
+  if (!raw) return null;
+  // Uploaded images are stored as compact data URLs (the hosted filesystem
+  // is read-only, so files cannot be saved server-side) — allow them larger.
+  if (raw.startsWith('data:image/')) {
+    return raw.length <= 1000000 ? raw : null;
+  }
+  const s = raw.slice(0, 500);
+  if (s.startsWith('https://') || s.startsWith('http://') || s.startsWith('/')) return s;
   return null;
 }
 

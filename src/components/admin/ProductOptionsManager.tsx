@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Trash2, Save, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Plus, Trash2, Save, Loader2, CheckCircle2, AlertCircle, Upload, X } from 'lucide-react';
+import { fileToImageDataUrl } from './imageDataUrl';
 
 // Product Options editor (Edit Product page).
 // Values come from the global library (Admin → Product Options): tick the
@@ -68,6 +69,31 @@ export default function ProductOptionsManager({ productId }: { productId: number
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [newGroupName, setNewGroupName] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadTargetRef = useRef<{ groupKey: string; label: string } | null>(null);
+  const [uploading, setUploading] = useState(false);
+
+  const startUploadFor = (groupKey: string, label: string) => {
+    uploadTargetRef.current = { groupKey, label };
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    const target = uploadTargetRef.current;
+    if (!file || !target) return;
+    setUploading(true);
+    try {
+      const url = await fileToImageDataUrl(file, 800);
+      updateRow(target.groupKey, target.label, { image_url: url });
+      setMessage(null);
+    } catch (e: any) {
+      setMessage({ type: 'error', text: e.message || 'Image upload failed.' });
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -243,6 +269,7 @@ export default function ProductOptionsManager({ productId }: { productId: number
 
   return (
     <div className="space-y-4">
+      <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
       <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
         Tick the values this product offers — the value lists come from <strong>Admin → Product Options</strong> (Color, Switch, Type…).
         Ticked values become <strong>variation rows</strong>: each one can change the price (<strong>+ / −</strong>), has its own
@@ -320,7 +347,7 @@ export default function ProductOptionsManager({ productId }: { productId: number
                   {checkedRows.length > 0 && (
                     <div className="space-y-2">
                       <div className="hidden md:grid grid-cols-[1fr_64px_110px_90px_110px_1fr] gap-2 text-[10px] font-bold uppercase tracking-wide text-slate-400 px-0.5">
-                        <span>Variation</span><span>+ / −</span><span>Price ৳</span><span>Quantity</span><span>SKU</span><span>Image URL</span>
+                        <span>Variation</span><span>+ / −</span><span>Price ৳</span><span>Quantity</span><span>SKU</span><span>Image (URL or upload)</span>
                       </div>
                       {checkedRows.map((av) => {
                         const r = g.checked[av.label];
@@ -334,7 +361,38 @@ export default function ProductOptionsManager({ productId }: { productId: number
                             <input value={r.amount} onChange={(e) => updateRow(g.key, av.label, { amount: e.target.value })} type="number" min="0" step="any" placeholder="0" className={inputCls} />
                             <input value={r.quantity} onChange={(e) => updateRow(g.key, av.label, { quantity: e.target.value })} type="number" min="0" step="1" placeholder="—" className={inputCls} />
                             <input value={r.sku_suffix} onChange={(e) => updateRow(g.key, av.label, { sku_suffix: e.target.value })} placeholder="SKU" className={inputCls} />
-                            <input value={r.image_url} onChange={(e) => updateRow(g.key, av.label, { image_url: e.target.value })} placeholder="https://… (blank = default image)" className={inputCls} />
+                            <div className="flex items-center gap-1.5 col-span-2 md:col-span-1">
+                              {r.image_url && (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={r.image_url} alt={av.label} className="w-9 h-9 rounded-lg object-cover border border-slate-200 dark:border-slate-700 flex-shrink-0" />
+                              )}
+                              <input
+                                value={r.image_url.startsWith('data:') ? '' : r.image_url}
+                                onChange={(e) => updateRow(g.key, av.label, { image_url: e.target.value })}
+                                placeholder={r.image_url.startsWith('data:') ? 'Uploaded image' : 'Image URL or upload →'}
+                                className={inputCls}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => startUploadFor(g.key, av.label)}
+                                disabled={uploading}
+                                className="flex items-center gap-1 h-9 px-2.5 rounded-lg bg-slate-900 dark:bg-slate-700 text-white text-xs font-bold flex-shrink-0 hover:bg-slate-700 disabled:opacity-60"
+                                title="Upload an image from your device"
+                              >
+                                {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                                Upload
+                              </button>
+                              {r.image_url && (
+                                <button
+                                  type="button"
+                                  onClick={() => updateRow(g.key, av.label, { image_url: '' })}
+                                  className="w-8 h-9 flex items-center justify-center text-slate-400 hover:text-rose-500 flex-shrink-0"
+                                  title="Remove image"
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              )}
+                            </div>
                           </div>
                         );
                       })}
