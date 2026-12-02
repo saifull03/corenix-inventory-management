@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { query, queryOne } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
+import { getPcBuilderSlots } from '@/lib/pc-builder-config';
 
 export async function GET(req: NextRequest) {
   try {
@@ -30,7 +31,25 @@ export async function GET(req: NextRequest) {
       params.push(brand);
     }
     if (isPcBuilder === '1') {
-      conditions.push('p.is_pc_builder = 1');
+      // When the admin has configured PC Builder categories
+      // (Admin → PC Builder), products are fetched automatically from the
+      // catalogue by the selected categories/subcategories — including
+      // products added later, with no per-product PC Builder flag needed.
+      // With no configuration saved, keep the legacy is_pc_builder flag.
+      let configuredCategoryIds: number[] = [];
+      try {
+        const slots = await getPcBuilderSlots();
+        configuredCategoryIds = [...new Set(slots.flatMap((s) => s.category_ids))];
+      } catch {
+        configuredCategoryIds = [];
+      }
+      if (configuredCategoryIds.length) {
+        const placeholders = configuredCategoryIds.map(() => '?').join(', ');
+        conditions.push(`p.category_id IN (${placeholders})`);
+        params.push(...configuredCategoryIds);
+      } else {
+        conditions.push('p.is_pc_builder = 1');
+      }
     }
     if (q) {
       conditions.push('(p.name LIKE ? OR p.sku LIKE ? OR p.model LIKE ?)');

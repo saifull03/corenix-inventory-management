@@ -52,6 +52,33 @@ interface ComponentSlot {
   product: any | null;
   baseWattage: number;
   isCustom?: boolean;
+  // Set only for slots built from the admin PC Builder category
+  // configuration: the slot category id plus all descendant category ids.
+  // Products match the slot purely by catalogue category, so new products
+  // in the category appear automatically.
+  categoryIds?: number[];
+  categorySlug?: string;
+}
+
+// Icon / required / wattage defaults for slots built from the admin's
+// selected categories, matched by category name/slug keywords so the
+// configured builder keeps the look and behaviour of the built-in slots.
+function slotMetaForCategory(name: string, slug: string): { icon: any; required: boolean; baseWattage: number } {
+  const text = `${slug || ''} ${name || ''}`.toLowerCase();
+  if (text.includes('ups')) return { icon: BatteryCharging, required: false, baseWattage: 0 };
+  if (text.includes('processor') || text.includes('cpu')) return { icon: Cpu, required: true, baseWattage: 125 };
+  if (text.includes('motherboard')) return { icon: Layers, required: true, baseWattage: 50 };
+  if (text.includes('cooler') || text.includes('cooling') || text.includes('fan')) return { icon: Fan, required: false, baseWattage: 15 };
+  if (text.includes('ram') || text.includes('memory')) return { icon: Layers, required: true, baseWattage: 20 };
+  if (text.includes('storage') || text.includes('ssd') || text.includes('hdd') || text.includes('hard disk')) return { icon: HardDrive, required: true, baseWattage: 10 };
+  if (text.includes('graphics') || text.includes('gpu')) return { icon: Zap, required: false, baseWattage: 220 };
+  if (text.includes('power supply') || text.includes('psu')) return { icon: Zap, required: true, baseWattage: 0 };
+  if (text.includes('case') || text.includes('casing') || text.includes('chassis')) return { icon: Box, required: true, baseWattage: 0 };
+  if (text.includes('monitor') || text.includes('display')) return { icon: Monitor, required: false, baseWattage: 0 };
+  if (text.includes('keyboard')) return { icon: Keyboard, required: false, baseWattage: 5 };
+  if (text.includes('mouse')) return { icon: Mouse, required: false, baseWattage: 5 };
+  if (text.includes('network') || text.includes('wifi') || text.includes('lan')) return { icon: Wifi, required: false, baseWattage: 5 };
+  return { icon: Package, required: false, baseWattage: 10 };
 }
 
 // Convert numbers into South Asian English words for official quotations
@@ -155,8 +182,37 @@ export default function PcBuilderPage() {
     return true;
   };
 
-  // Fetch PC Builder eligible products from database
+  // Fetch PC Builder eligible products from database.
+  // When the admin has selected PC Builder categories, the slots are built
+  // from that configuration and the products endpoint returns every
+  // published product in those categories/subcategories automatically.
   useEffect(() => {
+    // Config first, then products, so a URL pre-selection applied while
+    // loading products is not overwritten when configured slots arrive.
+    fetch('/api/pc-builder')
+      .then(res => res.json())
+      .then(config => {
+        if (config && config.configured && Array.isArray(config.slots) && config.slots.length) {
+          setSlots(
+            config.slots.map((s: any) => {
+              const meta = slotMetaForCategory(s.name || '', s.category_slug || '');
+              return {
+                key: s.key,
+                name: s.name,
+                categoryLabel: s.name,
+                icon: meta.icon,
+                required: meta.required,
+                product: null,
+                baseWattage: meta.baseWattage,
+                categoryIds: Array.isArray(s.category_ids) ? s.category_ids.map(Number) : [Number(s.category_id)],
+                categorySlug: s.category_slug || '',
+              } as ComponentSlot;
+            })
+          );
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
     fetch('/api/products?pc_builder=1&limit=5000')
       .then(res => res.json())
       .then(data => {
@@ -182,13 +238,21 @@ export default function PcBuilderPage() {
                 if (!isProductEligibleForPcBuilder(targetProduct)) {
                   alert(`Notice: Only "In Stock" products can be added to the PC Builder. "${targetProduct.name}" is currently marked as "${targetProduct.stock_status || 'Unavailable'}".`);
                 } else {
-                  setSlots(prev =>
-                    prev.map(s =>
-                      s.key === selectSlot || (selectSlot === 'gpu' && s.key === 'gpu') || s.key.startsWith(selectSlot)
-                        ? { ...s, product: targetProduct }
-                        : s
-                    )
-                  );
+                  setSlots(prev => {
+                    const legacyMatch = prev.some(
+                      s => s.key === selectSlot || s.key.startsWith(selectSlot)
+                    );
+                    return prev.map(s => {
+                      const matchesLegacy =
+                        s.key === selectSlot || (selectSlot === 'gpu' && s.key === 'gpu') || s.key.startsWith(selectSlot);
+                      // Configured slots have cat_<id> keys, so when no legacy
+                      // key matches, fall back to the slot whose configured
+                      // category contains this product.
+                      const matchesConfigured =
+                        !legacyMatch && !!s.categoryIds && s.categoryIds.includes(Number(targetProduct.category_id));
+                      return matchesLegacy || matchesConfigured ? { ...s, product: targetProduct } : s;
+                    });
+                  });
                 }
               }
             }
@@ -196,6 +260,7 @@ export default function PcBuilderPage() {
         }
       })
       .catch(() => {});
+      });
 
     // Generate quotation reference code & date
     const randomCode = 'CRX-QT-2026-' + Math.floor(1000 + Math.random() * 9000);
@@ -206,6 +271,14 @@ export default function PcBuilderPage() {
 
   // Strict helper: ensure products match ONLY their designated category
   const isProductMatchForSlot = (p: any, slotKey: string): boolean => {
+    // Admin-configured slots match purely by catalogue category (the slot
+    // category plus its descendants). This is what lets newly added
+    // products appear automatically without any product-level assignment.
+    const configuredSlot = slots.find(s => s.key === slotKey);
+    if (configuredSlot && configuredSlot.categoryIds && configuredSlot.categoryIds.length) {
+      return configuredSlot.categoryIds.includes(Number(p.category_id));
+    }
+
     const comp = (p.pc_builder_component || '').toLowerCase().trim();
     const catSlug = (p.category_slug || '').toLowerCase().trim();
     const catName = (p.category_name || '').toLowerCase().trim();
@@ -541,11 +614,16 @@ export default function PcBuilderPage() {
   const recommendedPsuWattage = Math.ceil((totalWattage * 1.3) / 50) * 50;
 
   // Compatibility engine
-  const cpu = slots.find(s => s.key === 'cpu')?.product;
-  const mobo = slots.find(s => s.key === 'motherboard')?.product;
-  const ram1 = slots.find(s => s.key === 'ram')?.product;
+  const findSlotProduct = (legacyKey: string, keyword: string) =>
+    (
+      slots.find(s => s.key === legacyKey) ||
+      slots.find(s => `${s.categorySlug || ''} ${s.name}`.toLowerCase().includes(keyword))
+    )?.product;
+  const cpu = findSlotProduct('cpu', 'processor');
+  const mobo = findSlotProduct('motherboard', 'motherboard');
+  const ram1 = findSlotProduct('ram', 'ram');
   const ram2 = slots.find(s => s.key === 'ram2')?.product;
-  const psu = slots.find(s => s.key === 'psu')?.product;
+  const psu = findSlotProduct('psu', 'power supply');
 
   let compatibilityStatus: 'compatible' | 'warning' | 'incompatible' = 'compatible';
   let compatibilityMessage = 'All currently selected components are compatible.';
