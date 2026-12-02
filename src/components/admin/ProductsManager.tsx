@@ -139,6 +139,9 @@ export default function ProductsManager({ initialProducts }: Props) {
   const [archiveLoading, setArchiveLoading] = useState(false);
   const [confirmDeleteArchivedId, setConfirmDeleteArchivedId] = useState<number | null>(null);
   const [archiveSearch, setArchiveSearch] = useState('');
+  const [archiveSelectedIds, setArchiveSelectedIds] = useState<number[]>([]);
+  const [archiveBulkWorking, setArchiveBulkWorking] = useState(false);
+  const [confirmBulkDeleteArchived, setConfirmBulkDeleteArchived] = useState(false);
 
   // Extract unique categories & brands for dropdown filters
   const categoriesList = useMemo(() => {
@@ -342,7 +345,7 @@ export default function ProductsManager({ initialProducts }: Props) {
     }
   };
 
-  const runBulkAction = async (action: 'archive' | 'delete', ids: number[], redirectTo?: string) => {
+  const runBulkAction = async (action: 'archive' | 'delete' | 'restore', ids: number[], redirectTo?: string) => {
     const res = await fetch('/api/products/bulk', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -465,6 +468,8 @@ export default function ProductsManager({ initialProducts }: Props) {
     setShowArchiveModal(true);
     setConfirmDeleteArchivedId(null);
     setArchiveSearch('');
+    setArchiveSelectedIds([]);
+    setConfirmBulkDeleteArchived(false);
     loadArchiveData();
   };
 
@@ -503,6 +508,76 @@ export default function ProductsManager({ initialProducts }: Props) {
       setProducts(prev => prev.filter(p => p.id !== id));
     } catch (err: any) {
       alert(err.message);
+    }
+  };
+
+  const toggleArchiveSelected = (id: number) =>
+    setArchiveSelectedIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
+
+  const chunkIds = (arr: number[], size: number) => {
+    const out: number[][] = [];
+    for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+    return out;
+  };
+
+  const handleBulkRestoreArchived = async () => {
+    if (archiveSelectedIds.length === 0) return;
+    setArchiveBulkWorking(true);
+    try {
+      const processed: number[] = [];
+      for (const chunk of chunkIds(archiveSelectedIds, 500)) {
+        const data = await runBulkAction('restore', chunk);
+        processed.push(...data.processedIds);
+      }
+      setProducts(prev => prev.map(p => (processed.includes(p.id) ? { ...p, status: 'published' } : p)));
+      setArchiveSelectedIds([]);
+      showToast(`${processed.length} product(s) restored and published ✅`);
+      loadArchiveData();
+    } catch (err: any) {
+      alert('Error restoring products: ' + err.message);
+    } finally {
+      setArchiveBulkWorking(false);
+    }
+  };
+
+  const handleBulkDeleteArchived = async () => {
+    if (archiveSelectedIds.length === 0) return;
+    setArchiveBulkWorking(true);
+    try {
+      const processed: number[] = [];
+      const blocked: { id: number; name: string }[] = [];
+      for (const chunk of chunkIds(archiveSelectedIds, 500)) {
+        const data = await runBulkAction('delete', chunk);
+        if (data.approvalRequired) {
+          setArchiveSelectedIds([]);
+          setConfirmBulkDeleteArchived(false);
+          adminAlert({
+            type: 'warning',
+            title: 'Delete requests sent',
+            message: 'Only the Super Admin can delete permanently — the requests are waiting under Approvals.',
+          });
+          return;
+        }
+        processed.push(...data.processedIds);
+        blocked.push(...(data.blocked || []));
+      }
+      setProducts(prev => prev.filter(p => !processed.includes(p.id)));
+      setArchiveSelectedIds([]);
+      setConfirmBulkDeleteArchived(false);
+      if (blocked.length > 0) {
+        adminAlert({
+          type: 'warning',
+          title: `${processed.length} deleted, ${blocked.length} blocked`,
+          message: 'Products with order history cannot be deleted permanently — they stay archived.',
+        });
+      } else {
+        showToast(`${processed.length} product(s) deleted permanently ✅`);
+      }
+      loadArchiveData();
+    } catch (err: any) {
+      alert('Error deleting products: ' + err.message);
+    } finally {
+      setArchiveBulkWorking(false);
     }
   };
 
@@ -1412,7 +1487,7 @@ export default function ProductsManager({ initialProducts }: Props) {
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => setArchiveTab('archived')}
+                onClick={() => { setArchiveTab('archived'); setArchiveSelectedIds([]); setConfirmBulkDeleteArchived(false); }}
                 className={`px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                   archiveTab === 'archived'
                     ? 'bg-amber-500 text-white'
@@ -1423,7 +1498,7 @@ export default function ProductsManager({ initialProducts }: Props) {
               </button>
               <button
                 type="button"
-                onClick={() => setArchiveTab('deleted')}
+                onClick={() => { setArchiveTab('deleted'); setArchiveSelectedIds([]); setConfirmBulkDeleteArchived(false); }}
                 className={`px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                   archiveTab === 'deleted'
                     ? 'bg-rose-600 text-white'
@@ -1456,6 +1531,63 @@ export default function ProductsManager({ initialProducts }: Props) {
               )}
             </div>
 
+            {/* Selection bar (archived tab) */}
+            {archiveTab === 'archived' && filteredArchived.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950/60 px-3 py-2">
+                <label className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={filteredArchived.every(p => archiveSelectedIds.includes(p.id))}
+                    onChange={() => {
+                      const ids = filteredArchived.map(p => p.id);
+                      const allSelected = ids.every(id => archiveSelectedIds.includes(id));
+                      setArchiveSelectedIds(prev =>
+                        allSelected ? prev.filter(id => !ids.includes(id)) : Array.from(new Set([...prev, ...ids]))
+                      );
+                      setConfirmBulkDeleteArchived(false);
+                    }}
+                    className="w-4 h-4 rounded accent-brand-600 cursor-pointer"
+                  />
+                  Select all {archiveQuery ? `matching (${filteredArchived.length})` : `(${filteredArchived.length})`}
+                </label>
+                {archiveSelectedIds.length > 0 && (
+                  <>
+                    <span className="text-[11px] font-bold text-brand-600 dark:text-brand-400">
+                      {archiveSelectedIds.length} selected
+                    </span>
+                    <span className="flex-1" />
+                    <button
+                      type="button"
+                      onClick={handleBulkRestoreArchived}
+                      disabled={archiveBulkWorking}
+                      className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                      {archiveBulkWorking ? 'Working...' : `Restore Selected (${archiveSelectedIds.length})`}
+                    </button>
+                    {confirmBulkDeleteArchived ? (
+                      <button
+                        type="button"
+                        onClick={handleBulkDeleteArchived}
+                        disabled={archiveBulkWorking}
+                        className="px-2.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 text-white text-[11px] font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                      >
+                        {archiveBulkWorking ? 'Deleting...' : `Confirm Delete ${archiveSelectedIds.length}?`}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmBulkDeleteArchived(true)}
+                        disabled={archiveBulkWorking}
+                        className="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                      >
+                        Delete Selected ({archiveSelectedIds.length})
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+
             <div className="overflow-y-auto space-y-2 pr-1">
               {archiveLoading ? (
                 <div className="flex items-center justify-center py-10">
@@ -1472,6 +1604,13 @@ export default function ProductsManager({ initialProducts }: Props) {
                       key={p.id}
                       className="flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950/50 px-3.5 py-2.5"
                     >
+                      <input
+                        type="checkbox"
+                        checked={archiveSelectedIds.includes(p.id)}
+                        onChange={() => toggleArchiveSelected(p.id)}
+                        className="w-4 h-4 rounded accent-brand-600 shrink-0 cursor-pointer"
+                        aria-label={`Select ${p.name}`}
+                      />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs font-bold text-slate-800 dark:text-slate-100">{p.name}</p>
                         <p className="truncate text-[11px] font-mono text-slate-400">

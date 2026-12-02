@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { query, queryOne } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
-import { createRedirect, isValidRedirectTarget, logDeletedProduct } from '@/lib/redirects';
+import { createRedirect, isValidRedirectTarget, logDeletedProduct, removeRedirectForSlug } from '@/lib/redirects';
 import { getCurrentUser } from '@/lib/auth';
 import { createProductDeleteRequest } from '@/lib/delete-requests';
 
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
       new Set(rawIds.map((v) => parseInt(String(v), 10)).filter((n) => !isNaN(n) && n > 0))
     ).slice(0, 500);
 
-    if (action !== 'archive' && action !== 'delete') {
+    if (action !== 'archive' && action !== 'delete' && action !== 'restore') {
       return NextResponse.json({ error: 'Invalid bulk action' }, { status: 400 });
     }
     if (ids.length === 0) {
@@ -30,6 +30,35 @@ export async function POST(req: NextRequest) {
 
     const redirectToRaw: unknown = body?.redirectTo;
     const redirectTo = typeof redirectToRaw === 'string' ? redirectToRaw.trim() : null;
+
+    if (action === 'restore') {
+      // Only products that are actually archived can be restored. Their URL
+      // redirects are removed because the product URL is live again.
+      const placeholders = ids.map(() => '?').join(', ');
+      const slugRows = await query<any[]>(
+        `SELECT id, slug FROM products WHERE id IN (${placeholders}) AND status = 'archived'`,
+        ids
+      );
+      const restorableIds = slugRows.map((r) => r.id);
+      if (restorableIds.length > 0) {
+        const rp = restorableIds.map(() => '?').join(', ');
+        await query(
+          `UPDATE products SET status = 'published', updated_at = NOW() WHERE id IN (${rp})`,
+          restorableIds
+        );
+        for (const row of slugRows) {
+          await removeRedirectForSlug(row.slug);
+        }
+      }
+      await logAudit({
+        module: 'Catalogue',
+        action: 'Bulk Restore Products',
+        recordId: restorableIds[0],
+        newData: { count: restorableIds.length, ids: restorableIds },
+      });
+      revalidatePath('/', 'page');
+      return NextResponse.json({ success: true, action, processedIds: restorableIds, blocked: [] });
+    }
 
     if (action === 'archive') {
       const placeholders = ids.map(() => '?').join(', ');
