@@ -1001,7 +1001,12 @@ export default function PcBuilderPage() {
                         ? 'bg-sky-50 text-sky-600 dark:bg-brand-500/10 dark:text-brand-400 border border-sky-100 dark:border-brand-500/30'
                         : 'bg-slate-100 dark:bg-slate-800/80 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700/60'
                     }`}>
-                      {slot.imageUrl ? (
+                      {slot.product?.primary_image ? (
+                        // Once a product is chosen, the slot image switches
+                        // from the category image/icon to the product's image.
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={slot.product.primary_image} alt={slot.product.name} width={32} height={32} className="w-full h-full object-contain p-0.5" loading="lazy" decoding="async" />
+                      ) : slot.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={slot.imageUrl} alt="" width={32} height={32} className="w-full h-full object-contain p-0.5" loading="lazy" decoding="async" />
                       ) : (
@@ -1022,16 +1027,8 @@ export default function PcBuilderPage() {
                   <div className="flex-1 min-w-0 px-1">
                     {slot.product ? (
                       <div className="flex items-center gap-2.5">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={slot.product.primary_image || 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?auto=format&fit=crop&w=200&q=80'}
-                          alt={slot.product.name}
-                          width={36}
-                          height={36}
-                          className="w-9 h-9 object-contain bg-slate-50 dark:bg-navy-950 rounded-lg p-0.5 border border-slate-200 dark:border-slate-800 flex-shrink-0"
-                          loading="lazy"
-                          decoding="async"
-                        />
+                        {/* The product image itself is shown in the slot
+                            image box on the left once a product is chosen. */}
                         <div className="min-w-0">
                           <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
                             {slot.product.name}
