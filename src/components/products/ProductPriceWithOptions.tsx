@@ -97,6 +97,23 @@ export default function ProductPriceWithOptions({ sellingPrice, discountPrice, s
                   {group.values.map((v) => {
                     const isActive = selectedId === v.id;
                     const adj = adjustmentLabel(Number(v.price_adjustment) || 0);
+                    const outOfStock = v.quantity !== null && v.quantity !== undefined && v.quantity <= 0;
+                    if (outOfStock) {
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          disabled
+                          className="flex items-center gap-1.5 pl-3 pr-3 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-sm font-medium text-slate-400 dark:text-slate-500 cursor-not-allowed line-through"
+                          title="Out of stock"
+                        >
+                          <span>{v.label}</span>
+                          <span className="text-[10px] font-bold no-underline px-1.5 py-0.5 rounded bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400" style={{ textDecoration: 'none' }}>
+                            Out of Stock
+                          </span>
+                        </button>
+                      );
+                    }
                     return (
                       <button
                         key={v.id}

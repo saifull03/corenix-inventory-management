@@ -6,6 +6,7 @@ export interface VariantOptionValue {
   id: number;
   label: string;
   price_adjustment: number;
+  quantity?: number | null;
   sku_suffix?: string | null;
   image_url?: string | null;
 }
@@ -46,7 +47,9 @@ export function ProductVariantProvider({
   const [selected, setSelected] = useState<Record<number, number | null>>(() => {
     const init: Record<number, number | null> = {};
     for (const g of options) {
-      init[g.id] = g.is_required && g.values.length > 0 ? g.values[0].id : null;
+      // Default to the first in-stock value (quantity 0 = out of stock)
+      const firstAvailable = g.values.find((v) => v.quantity === null || v.quantity === undefined || v.quantity > 0);
+      init[g.id] = g.is_required && firstAvailable ? firstAvailable.id : null;
     }
     return init;
   });

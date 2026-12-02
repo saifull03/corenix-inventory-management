@@ -3,11 +3,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Trash2, Save, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 
-interface ValueState {
+// Product Options editor (Edit Product page).
+// Values come from the global library (Admin → Product Options): tick the
+// values this product offers. Ticked values become the product's variation
+// rows — each with its own price change (+/−), quantity, SKU suffix and
+// image. Unticking a value removes its row. Groups/values that are not in
+// the library can still be added as custom entries below.
+
+interface RowState {
   key: string;
   label: string;
+  inLibrary: boolean;
   sign: '+' | '-';
   amount: string;
+  quantity: string; // '' = not tracked
   sku_suffix: string;
   image_url: string;
 }
@@ -16,18 +25,41 @@ interface GroupState {
   key: string;
   name: string;
   is_required: boolean;
-  values: ValueState[];
+  isCustomGroup: boolean;
+  // every value known for this group (library + previously saved custom ones)
+  allValues: { label: string; inLibrary: boolean; libraryImage: string }[];
+  checked: Record<string, RowState>; // label -> row fields, only for ticked values
+  newCustomValue: string;
 }
 
 let keyCounter = 0;
 const nextKey = () => `k${++keyCounter}`;
 
-function emptyValue(): ValueState {
-  return { key: nextKey(), label: '', sign: '+', amount: '0', sku_suffix: '', image_url: '' };
+function rowFromSaved(label: string, inLibrary: boolean, saved: any): RowState {
+  const adj = Number(saved?.price_adjustment) || 0;
+  return {
+    key: nextKey(),
+    label,
+    inLibrary,
+    sign: adj < 0 ? '-' : '+',
+    amount: String(Math.abs(adj)),
+    quantity: saved?.quantity === null || saved?.quantity === undefined ? '' : String(saved.quantity),
+    sku_suffix: saved?.sku_suffix || '',
+    image_url: saved?.image_url || '',
+  };
 }
 
-function emptyGroup(): GroupState {
-  return { key: nextKey(), name: '', is_required: true, values: [emptyValue()] };
+function blankRow(label: string, inLibrary: boolean, libraryImage: string): RowState {
+  return {
+    key: nextKey(),
+    label,
+    inLibrary,
+    sign: '+',
+    amount: '0',
+    quantity: '',
+    sku_suffix: '',
+    image_url: libraryImage || '',
+  };
 }
 
 export default function ProductOptionsManager({ productId }: { productId: number }) {
@@ -35,34 +67,75 @@ export default function ProductOptionsManager({ productId }: { productId: number
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [newGroupName, setNewGroupName] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/products/${productId}/options`);
-      const data = await res.json();
-      if (data.success) {
-        setGroups(
-          (data.options || []).map((g: any) => ({
-            key: nextKey(),
-            name: g.name,
-            is_required: !!g.is_required,
-            values: (g.values || []).map((v: any) => {
-              const adj = Number(v.price_adjustment) || 0;
-              return {
-                key: nextKey(),
-                label: v.label,
-                sign: adj < 0 ? '-' : '+',
-                amount: String(Math.abs(adj)),
-                sku_suffix: v.sku_suffix || '',
-                image_url: v.image_url || '',
-              };
-            }),
-          }))
-        );
+      const [libRes, prodRes] = await Promise.all([
+        fetch('/api/admin/options').then((r) => r.json()).catch(() => ({ library: [] })),
+        fetch(`/api/products/${productId}/options`).then((r) => r.json()).catch(() => ({ options: [] })),
+      ]);
+      const library: any[] = libRes.library || [];
+      const saved: any[] = prodRes.options || [];
+      const savedByName = new Map<string, any>(saved.map((g: any) => [String(g.name).toLowerCase(), g]));
+
+      const merged: GroupState[] = [];
+      const usedSaved = new Set<string>();
+
+      for (const lg of library) {
+        const sg = savedByName.get(String(lg.name).toLowerCase());
+        if (sg) usedSaved.add(String(lg.name).toLowerCase());
+        const savedValues = new Map<string, any>((sg?.values || []).map((v: any) => [String(v.label).toLowerCase(), v]));
+        const allValues: GroupState['allValues'] = (lg.values || []).map((v: any) => ({
+          label: v.label,
+          inLibrary: true,
+          libraryImage: v.image_url || '',
+        }));
+        // keep previously saved values that are no longer in the library
+        for (const v of sg?.values || []) {
+          if (!allValues.some((x) => x.label.toLowerCase() === String(v.label).toLowerCase())) {
+            allValues.push({ label: v.label, inLibrary: false, libraryImage: '' });
+          }
+        }
+        const checked: Record<string, RowState> = {};
+        for (const av of allValues) {
+          const sv = savedValues.get(av.label.toLowerCase());
+          if (sv) checked[av.label] = rowFromSaved(av.label, av.inLibrary, sv);
+        }
+        merged.push({
+          key: nextKey(),
+          name: lg.name,
+          is_required: sg ? !!sg.is_required : true,
+          isCustomGroup: false,
+          allValues,
+          checked,
+          newCustomValue: '',
+        });
       }
+
+      // saved groups that are not in the library → custom groups
+      for (const sg of saved) {
+        if (usedSaved.has(String(sg.name).toLowerCase())) continue;
+        const allValues: GroupState['allValues'] = (sg.values || []).map((v: any) => ({
+          label: v.label, inLibrary: false, libraryImage: '',
+        }));
+        const checked: Record<string, RowState> = {};
+        for (const v of sg.values || []) checked[v.label] = rowFromSaved(v.label, false, v);
+        merged.push({
+          key: nextKey(),
+          name: sg.name,
+          is_required: !!sg.is_required,
+          isCustomGroup: true,
+          allValues,
+          checked,
+          newCustomValue: '',
+        });
+      }
+
+      setGroups(merged);
     } catch (e) {
-      setMessage({ type: 'error', text: 'Could not load saved options.' });
+      setMessage({ type: 'error', text: 'Could not load options for this product.' });
     } finally {
       setLoading(false);
     }
@@ -73,46 +146,91 @@ export default function ProductOptionsManager({ productId }: { productId: number
   const updateGroup = (gk: string, patch: Partial<GroupState>) =>
     setGroups((prev) => prev.map((g) => (g.key === gk ? { ...g, ...patch } : g)));
 
-  const updateValue = (gk: string, vk: string, patch: Partial<ValueState>) =>
+  const toggleValue = (g: GroupState, av: GroupState['allValues'][number]) => {
+    const checked = { ...g.checked };
+    if (checked[av.label]) delete checked[av.label];
+    else checked[av.label] = blankRow(av.label, av.inLibrary, av.libraryImage);
+    updateGroup(g.key, { checked });
+  };
+
+  const updateRow = (gk: string, label: string, patch: Partial<RowState>) =>
     setGroups((prev) =>
       prev.map((g) =>
-        g.key === gk ? { ...g, values: g.values.map((v) => (v.key === vk ? { ...v, ...patch } : v)) } : g
+        g.key === gk && g.checked[label] ? { ...g, checked: { ...g.checked, [label]: { ...g.checked[label], ...patch } } } : g
       )
     );
 
+  const addCustomValue = (g: GroupState) => {
+    const label = g.newCustomValue.trim();
+    if (!label) return;
+    if (g.allValues.some((x) => x.label.toLowerCase() === label.toLowerCase())) {
+      setMessage({ type: 'error', text: `"${label}" already exists in ${g.name}.` });
+      return;
+    }
+    const av = { label, inLibrary: false, libraryImage: '' };
+    updateGroup(g.key, {
+      allValues: [...g.allValues, av],
+      checked: { ...g.checked, [label]: blankRow(label, false, '') },
+      newCustomValue: '',
+    });
+    setMessage(null);
+  };
+
+  const addCustomGroup = () => {
+    const name = newGroupName.trim();
+    if (!name) return;
+    if (groups.some((g) => g.name.toLowerCase() === name.toLowerCase())) {
+      setMessage({ type: 'error', text: `Option group "${name}" already exists.` });
+      return;
+    }
+    setGroups((prev) => [
+      ...prev,
+      { key: nextKey(), name, is_required: true, isCustomGroup: true, allValues: [], checked: {}, newCustomValue: '' },
+    ]);
+    setNewGroupName('');
+  };
+
   const handleSave = async () => {
     setMessage(null);
-    // Basic client-side checks mirror the server validation
+    const payloadGroups: any[] = [];
     for (const g of groups) {
-      if (!g.name.trim()) { setMessage({ type: 'error', text: 'Every option group needs a name (e.g. Color).' }); return; }
-      if (g.values.length === 0) { setMessage({ type: 'error', text: `Option "${g.name}" needs at least one value.` }); return; }
-      for (const v of g.values) {
-        if (!v.label.trim()) { setMessage({ type: 'error', text: `Every value in "${g.name}" needs a label.` }); return; }
-        if (isNaN(Number(v.amount))) { setMessage({ type: 'error', text: `Invalid price amount for "${v.label}".` }); return; }
+      const rows = g.allValues.filter((av) => g.checked[av.label]).map((av) => g.checked[av.label]);
+      if (rows.length === 0) continue;
+      const values = [];
+      for (const r of rows) {
+        const amount = Number(r.amount);
+        if (isNaN(amount)) { setMessage({ type: 'error', text: `Invalid price for "${r.label}" in ${g.name}.` }); return; }
+        let quantity: number | null = null;
+        if (r.quantity.trim() !== '') {
+          const q = Number(r.quantity);
+          if (isNaN(q) || q < 0 || Math.floor(q) !== q) { setMessage({ type: 'error', text: `Invalid quantity for "${r.label}" in ${g.name}.` }); return; }
+          quantity = q;
+        }
+        values.push({
+          label: r.label,
+          price_adjustment: (r.sign === '-' ? -1 : 1) * Math.abs(amount),
+          quantity,
+          sku_suffix: r.sku_suffix.trim() || null,
+          image_url: r.image_url.trim() || null,
+        });
       }
+      payloadGroups.push({ name: g.name, is_required: g.is_required, values });
     }
     setSaving(true);
     try {
-      const payload = {
-        options: groups.map((g) => ({
-          name: g.name.trim(),
-          is_required: g.is_required,
-          values: g.values.map((v) => ({
-            label: v.label.trim(),
-            price_adjustment: (v.sign === '-' ? -1 : 1) * Math.abs(Number(v.amount) || 0),
-            sku_suffix: v.sku_suffix.trim() || null,
-            image_url: v.image_url.trim() || null,
-          })),
-        })),
-      };
       const res = await fetch(`/api/products/${productId}/options`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ options: payloadGroups }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Save failed');
-      setMessage({ type: 'success', text: groups.length ? 'Options saved — they are live on the product page now.' : 'All options removed from this product.' });
+      setMessage({
+        type: 'success',
+        text: payloadGroups.length
+          ? 'Options saved — the product page now shows the ticked values under the price.'
+          : 'All options removed from this product.',
+      });
       await load();
     } catch (e: any) {
       setMessage({ type: 'error', text: e.message || 'Failed to save options.' });
@@ -126,9 +244,11 @@ export default function ProductOptionsManager({ productId }: { productId: number
   return (
     <div className="space-y-4">
       <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-        Add choices like <strong>Color</strong>, <strong>Switch</strong> or <strong>Type</strong>. They appear on the product page
-        directly under the price — picking a value raises or lowers the price by the amount you set here
-        (e.g. White <strong>+৳200</strong>). Changes are managed here in the dashboard and go live as soon as you save.
+        Tick the values this product offers — the value lists come from <strong>Admin → Product Options</strong> (Color, Switch, Type…).
+        Ticked values become <strong>variation rows</strong>: each one can change the price (<strong>+ / −</strong>), has its own
+        quantity (0 = out of stock), SKU suffix and image. On the product page the options appear under the price;
+        choosing a Color swaps the main image to that row's image and updates the price instantly. Switch and Type
+        choices are simply saved with the cart and the order.
       </p>
 
       {loading ? (
@@ -137,79 +257,126 @@ export default function ProductOptionsManager({ productId }: { productId: number
         <>
           {groups.length === 0 && (
             <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-[11px] text-slate-500 dark:bg-slate-950">
-              This product has no options yet. Click “Add Option Group” to create one (for example Color).
+              No option groups exist yet. Create them first under Admin → Product Options, or add a custom group below.
             </p>
           )}
 
-          {groups.map((g) => (
-            <div key={g.key} className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-              <div className="flex flex-wrap items-center gap-2 bg-slate-50 dark:bg-slate-800/60 px-3 py-2.5">
-                <input
-                  value={g.name}
-                  onChange={(e) => updateGroup(g.key, { name: e.target.value })}
-                  placeholder="Option name — e.g. Color"
-                  className="h-9 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-navy-900 px-2.5 text-sm font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2340D0] w-52"
-                />
-                <label className="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={g.is_required}
-                    onChange={(e) => updateGroup(g.key, { is_required: e.target.checked })}
-                    className="w-4 h-4 accent-[#2340D0]"
-                  />
-                  Customer must choose
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setGroups((prev) => prev.filter((x) => x.key !== g.key))}
-                  className="ml-auto flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700"
-                >
-                  <Trash2 className="w-3.5 h-3.5" /> Remove group
-                </button>
-              </div>
-
-              <div className="p-3 space-y-2">
-                <div className="hidden md:grid grid-cols-[1fr_64px_110px_110px_1fr_32px] gap-2 text-[10px] font-bold uppercase tracking-wide text-slate-400 px-0.5">
-                  <span>Value (e.g. Black)</span><span>+ / −</span><span>Price change ৳</span><span>SKU suffix</span><span>Image URL (optional)</span><span></span>
-                </div>
-                {g.values.map((v) => (
-                  <div key={v.key} className="grid grid-cols-2 md:grid-cols-[1fr_64px_110px_110px_1fr_32px] gap-2 items-center">
-                    <input value={v.label} onChange={(e) => updateValue(g.key, v.key, { label: e.target.value })} placeholder="Black" className={inputCls} />
-                    <select value={v.sign} onChange={(e) => updateValue(g.key, v.key, { sign: e.target.value as '+' | '-' })} className={inputCls}>
-                      <option value="+">+</option>
-                      <option value="-">−</option>
-                    </select>
-                    <input value={v.amount} onChange={(e) => updateValue(g.key, v.key, { amount: e.target.value })} type="number" min="0" step="any" placeholder="0" className={inputCls} />
-                    <input value={v.sku_suffix} onChange={(e) => updateValue(g.key, v.key, { sku_suffix: e.target.value })} placeholder="WHT" className={inputCls} />
-                    <input value={v.image_url} onChange={(e) => updateValue(g.key, v.key, { image_url: e.target.value })} placeholder="https://… (shown when picked)" className={inputCls} />
+          {groups.map((g) => {
+            const checkedRows = g.allValues.filter((av) => g.checked[av.label]);
+            return (
+              <div key={g.key} className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                <div className="flex flex-wrap items-center gap-2 bg-slate-50 dark:bg-slate-800/60 px-3 py-2.5">
+                  <span className="text-sm font-bold text-slate-800 dark:text-slate-100">{g.name}</span>
+                  {g.isCustomGroup && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-300">CUSTOM</span>}
+                  <label className="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer ml-2">
+                    <input
+                      type="checkbox"
+                      checked={g.is_required}
+                      onChange={(e) => updateGroup(g.key, { is_required: e.target.checked })}
+                      className="w-4 h-4 accent-[#2340D0]"
+                    />
+                    Customer must choose
+                  </label>
+                  <span className="ml-auto text-xs text-slate-500">{checkedRows.length} selected</span>
+                  {g.isCustomGroup && (
                     <button
                       type="button"
-                      onClick={() => updateGroup(g.key, { values: g.values.filter((x) => x.key !== v.key) })}
-                      className="w-8 h-8 rounded-lg flex items-center justify-center text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                      title="Remove value"
+                      onClick={() => setGroups((prev) => prev.filter((x) => x.key !== g.key))}
+                      className="flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-3.5 h-3.5" /> Remove group
+                    </button>
+                  )}
+                </div>
+
+                <div className="p-3 space-y-3">
+                  {/* Value checklist */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {g.allValues.map((av) => {
+                      const on = !!g.checked[av.label];
+                      return (
+                        <button
+                          key={av.label}
+                          type="button"
+                          onClick={() => toggleValue(g, av)}
+                          className={`flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-xs font-medium transition-all ${
+                            on
+                              ? 'border-[#2340D0] bg-[#2340D0]/5 text-[#2340D0] dark:border-[#4F6BEA] dark:text-[#4F6BEA]'
+                              : 'border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:border-slate-400'
+                          }`}
+                        >
+                          <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center text-[9px] ${on ? 'bg-[#2340D0] border-[#2340D0] text-white dark:bg-[#4F6BEA] dark:border-[#4F6BEA]' : 'border-slate-400'}`}>
+                            {on ? '✓' : ''}
+                          </span>
+                          {av.label}
+                          {!av.inLibrary && <span className="text-[9px] text-slate-400">(custom)</span>}
+                        </button>
+                      );
+                    })}
+                    {g.allValues.length === 0 && <span className="text-xs text-slate-400">No values yet — add one below.</span>}
+                  </div>
+
+                  {/* Variation rows for ticked values */}
+                  {checkedRows.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="hidden md:grid grid-cols-[1fr_64px_110px_90px_110px_1fr] gap-2 text-[10px] font-bold uppercase tracking-wide text-slate-400 px-0.5">
+                        <span>Variation</span><span>+ / −</span><span>Price ৳</span><span>Quantity</span><span>SKU</span><span>Image URL</span>
+                      </div>
+                      {checkedRows.map((av) => {
+                        const r = g.checked[av.label];
+                        return (
+                          <div key={av.label} className="grid grid-cols-2 md:grid-cols-[1fr_64px_110px_90px_110px_1fr] gap-2 items-center">
+                            <span className="text-sm font-medium text-slate-800 dark:text-slate-100 truncate">{av.label}</span>
+                            <select value={r.sign} onChange={(e) => updateRow(g.key, av.label, { sign: e.target.value as '+' | '-' })} className={inputCls}>
+                              <option value="+">+</option>
+                              <option value="-">−</option>
+                            </select>
+                            <input value={r.amount} onChange={(e) => updateRow(g.key, av.label, { amount: e.target.value })} type="number" min="0" step="any" placeholder="0" className={inputCls} />
+                            <input value={r.quantity} onChange={(e) => updateRow(g.key, av.label, { quantity: e.target.value })} type="number" min="0" step="1" placeholder="—" className={inputCls} />
+                            <input value={r.sku_suffix} onChange={(e) => updateRow(g.key, av.label, { sku_suffix: e.target.value })} placeholder="SKU" className={inputCls} />
+                            <input value={r.image_url} onChange={(e) => updateRow(g.key, av.label, { image_url: e.target.value })} placeholder="https://… (blank = default image)" className={inputCls} />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Add a custom value to this group */}
+                  <div className="flex items-center gap-2">
+                    <input
+                      value={g.newCustomValue}
+                      onChange={(e) => updateGroup(g.key, { newCustomValue: e.target.value })}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustomValue(g); } }}
+                      placeholder="Add a custom value not in the library…"
+                      className="h-8 flex-1 min-w-[200px] rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-navy-900 px-2.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2340D0]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => addCustomValue(g)}
+                      className="flex items-center gap-1 h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:border-[#2340D0] hover:text-[#2340D0]"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Add
                     </button>
                   </div>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => updateGroup(g.key, { values: [...g.values, emptyValue()] })}
-                  className="flex items-center gap-1.5 text-xs font-bold text-[#2340D0] dark:text-[#4F6BEA] hover:underline pt-1"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Add value
-                </button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
+            <input
+              value={newGroupName}
+              onChange={(e) => setNewGroupName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustomGroup(); } }}
+              placeholder="Custom group name — e.g. Size"
+              className="h-10 w-60 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-navy-900 px-3 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#2340D0]"
+            />
             <button
               type="button"
-              onClick={() => setGroups((prev) => [...prev, emptyGroup()])}
+              onClick={addCustomGroup}
               className="flex items-center gap-1.5 h-10 px-4 rounded-lg border border-slate-300 dark:border-slate-600 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:border-[#2340D0] hover:text-[#2340D0] transition-colors"
             >
-              <Plus className="w-4 h-4" /> Add Option Group
+              <Plus className="w-4 h-4" /> Add Custom Group
             </button>
             <button
               type="button"
