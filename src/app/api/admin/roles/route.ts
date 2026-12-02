@@ -76,13 +76,13 @@ export async function POST(req: NextRequest) {
     // Optional: assign selected or default permissions
     if (permissions && Array.isArray(permissions) && permissions.length > 0) {
       for (const permId of permissions) {
-        await query(`INSERT IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)`, [newRoleId, permId]);
+        await query(`INSERT INTO role_permissions (role_id, permission_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, [newRoleId, permId]);
       }
     } else {
       // Default basic read permissions if available
       const basicPerms = await query<any[]>(`SELECT id FROM permissions WHERE action IN ('view', 'read') LIMIT 5`);
       for (const p of basicPerms) {
-        await query(`INSERT IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)`, [newRoleId, p.id]);
+        await query(`INSERT INTO role_permissions (role_id, permission_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, [newRoleId, p.id]);
       }
     }
 
