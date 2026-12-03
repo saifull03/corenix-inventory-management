@@ -245,7 +245,7 @@ export default async function ProductDetailPage({ params }: Props) {
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
           { '@type': 'ListItem', position: 2, name: 'Products', item: `${SITE_URL}/products` },
-          { '@type': 'ListItem', position: 3, name: product.category_name, item: `${SITE_URL}/category/${product.category_slug}` },
+          { '@type': 'ListItem', position: 3, name: product.category_name, item: `${SITE_URL}/categories/${product.category_slug}` },
           { '@type': 'ListItem', position: 4, name: product.name, item: productUrl },
         ],
       },
@@ -279,7 +279,7 @@ export default async function ProductDetailPage({ params }: Props) {
           <span className="text-slate-300 dark:text-slate-700">/</span>
           <Link href="/products" className="hover:text-[#2340D0] dark:hover:text-[#4F6BEA] transition-colors">Products</Link>
           <span className="text-slate-300 dark:text-slate-700">/</span>
-          <Link href={`/category/${product.category_slug}`} className="hover:text-[#2340D0] dark:hover:text-[#4F6BEA] transition-colors">
+          <Link href={`/categories/${product.category_slug}`} className="hover:text-[#2340D0] dark:hover:text-[#4F6BEA] transition-colors">
             {product.category_name}
           </Link>
           <span className="text-slate-300 dark:text-slate-700">/</span>
@@ -518,7 +518,7 @@ export default async function ProductDetailPage({ params }: Props) {
             <div className="bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Related Products</h3>
-                <Link href={`/category/${product.category_slug}`} className="text-xs text-[#2340D0] dark:text-[#4F6BEA] hover:underline font-semibold">View All</Link>
+                <Link href={`/categories/${product.category_slug}`} className="text-xs text-[#2340D0] dark:text-[#4F6BEA] hover:underline font-semibold">View All</Link>
               </div>
               <div className="space-y-3">
                 {related.map((rp, idx) => (
@@ -574,7 +574,7 @@ export default async function ProductDetailPage({ params }: Props) {
           <section className="mb-16">
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white">More from {product.category_name}</h2>
-              <Link href={`/category/${product.category_slug}`} className="text-xs text-[#2340D0] dark:text-[#4F6BEA] hover:underline font-semibold flex items-center gap-1">
+              <Link href={`/categories/${product.category_slug}`} className="text-xs text-[#2340D0] dark:text-[#4F6BEA] hover:underline font-semibold flex items-center gap-1">
                 <span>View all</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>

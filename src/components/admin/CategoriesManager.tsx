@@ -103,7 +103,7 @@ export default function CategoriesManager({ initialCategories }: Props) {
     setFormName(c.name);
     setFormSlug(c.slug);
     setFormImage(c.image || '');
-    setFormLinkUrl(c.link_url || `/category/${c.slug}`);
+    setFormLinkUrl(c.link_url || `/categories/${c.slug}`);
     setFormParentId(c.parent_id ? String(c.parent_id) : '');
     setFormIsFeatured(Boolean(c.is_featured));
     setErrorMsg(null);
@@ -157,7 +157,7 @@ export default function CategoriesManager({ initialCategories }: Props) {
       name: formName.trim(),
       slug: formSlug.trim(),
       image: formImage.trim(),
-      link_url: formLinkUrl.trim() || `/category/${formSlug.trim()}`,
+      link_url: formLinkUrl.trim() || `/categories/${formSlug.trim()}`,
       parent_id: formParentId ? parseInt(formParentId) : null,
       is_featured: formIsFeatured,
     };
@@ -441,7 +441,7 @@ export default function CategoriesManager({ initialCategories }: Props) {
                 </span>
               )}
             </td>
-            <td className="py-3 px-4 font-mono text-sky-600 dark:text-cyan-400 text-[11.5px]">/category/{c.slug}</td>
+            <td className="py-3 px-4 font-mono text-sky-600 dark:text-cyan-400 text-[11.5px]">/categories/{c.slug}</td>
             <td className="py-3 px-4 text-center font-bold text-slate-800 dark:text-slate-200">
               <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                 {c.product_count}
@@ -462,7 +462,7 @@ export default function CategoriesManager({ initialCategories }: Props) {
                   <Edit2 className="w-3.5 h-3.5" />
                 </button>
                 <Link
-                  href={`/category/${c.slug}`}
+                  href={`/categories/${c.slug}`}
                   target="_blank"
                   className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sky-600 dark:text-cyan-400 hover:text-sky-700 transition-colors"
                   title="View public category page"
@@ -800,7 +800,7 @@ export default function CategoriesManager({ initialCategories }: Props) {
 
                     {/* URL Slug */}
                     <td className="py-3.5 px-4 font-mono text-sky-600 dark:text-cyan-400 text-[11.5px]">
-                      /category/{c.slug}
+                      /categories/{c.slug}
                     </td>
 
                     {/* Product Count */}
@@ -828,7 +828,7 @@ export default function CategoriesManager({ initialCategories }: Props) {
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
                         <Link
-                          href={`/category/${c.slug}`}
+                          href={`/categories/${c.slug}`}
                           target="_blank"
                           className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sky-600 dark:text-cyan-400 hover:text-sky-700 transition-colors"
                           title="View public category page"
@@ -956,7 +956,7 @@ export default function CategoriesManager({ initialCategories }: Props) {
                     className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-sky-500 dark:focus:border-brand-500"
                   />
                   <span className="text-[10px] text-slate-500 mt-1 block">
-                    Public URL: /category/{formSlug || '...'}
+                    Public URL: /categories/{formSlug || '...'}
                   </span>
                 </div>
 
@@ -1006,7 +1006,7 @@ export default function CategoriesManager({ initialCategories }: Props) {
                   </label>
                   <input
                     type="text"
-                    placeholder={`/category/${formSlug || 'category-slug'} or https://example.com`}
+                    placeholder={`/categories/${formSlug || 'category-slug'} or https://example.com`}
                     value={formLinkUrl}
                     onChange={(e) => setFormLinkUrl(e.target.value)}
                     className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500 dark:focus:border-brand-500"

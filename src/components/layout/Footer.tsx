@@ -139,16 +139,16 @@ export default function Footer() {
             Hot Hardware Hubs
           </h4>
           <div className="flex flex-wrap gap-1.5 text-xs">
-            <Link href="/category/graphics-card" className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shadow-2xs font-medium">
+            <Link href="/categories/graphics-card" className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shadow-2xs font-medium">
               RTX 5060
             </Link>
-            <Link href="/category/laptops" className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shadow-2xs font-medium">
+            <Link href="/categories/laptops" className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shadow-2xs font-medium">
               Gaming Laptop
             </Link>
-            <Link href="/category/storage" className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shadow-2xs font-medium">
+            <Link href="/categories/storage" className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shadow-2xs font-medium">
               1TB NVMe SSD
             </Link>
-            <Link href="/category/processor" className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shadow-2xs font-medium">
+            <Link href="/categories/processor" className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shadow-2xs font-medium">
               Core i7 14th Gen
             </Link>
             <Link href="/brand/msi" className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shadow-2xs font-medium">

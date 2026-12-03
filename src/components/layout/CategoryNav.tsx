@@ -32,7 +32,7 @@ function BrandFlyout({
       <div className="px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800 mb-1.5 flex items-center justify-between">
         <span className="truncate max-w-[180px] text-slate-600 dark:text-slate-300 font-bold">{sub.name}</span>
         <Link
-          href={`/category/${sub.slug}`}
+          href={`/categories/${sub.slug}`}
           onClick={onClose}
           className="text-[11px] text-red-600 dark:text-red-400 hover:underline lowercase font-medium"
         >
@@ -43,7 +43,7 @@ function BrandFlyout({
         {sub.children.map((child, childIdx) => (
           <Link
             key={`${child.slug}-${childIdx}`}
-            href={child.href || `/category/${sub.slug}?brand=${child.slug}`}
+            href={child.href || `/categories/${sub.slug}?brand=${child.slug}`}
             onClick={onClose}
             className="block px-2.5 py-1.5 rounded-md text-[13px] text-slate-700 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors truncate"
             title={child.name}
@@ -215,7 +215,7 @@ export default function CategoryNav() {
                   onMouseEnter={() => handleCategoryHover(cat.slug)}
                 >
                   <Link
-                    href={`/category/${cat.slug}`}
+                    href={`/categories/${cat.slug}`}
                     onClick={closeAll}
                     className={`inline-flex items-center px-2 py-2 text-[13px] font-semibold tracking-tight transition-colors duration-150 ${
                       isActive
@@ -266,7 +266,7 @@ export default function CategoryNav() {
                                       onMouseEnter={() => handleSubHover(item)}
                                     >
                                       <Link
-                                        href={`/category/${item.slug}`}
+                                        href={`/categories/${item.slug}`}
                                         onClick={closeAll}
                                         className={`flex items-center justify-between px-3 py-1.5 rounded-md text-[13px] transition-colors leading-tight ${
                                           isCurrentSub
@@ -298,7 +298,7 @@ export default function CategoryNav() {
                                 })}
                                 {colIdx === (cat.columns?.length ?? 1) - 1 && (
                                   <Link
-                                    href={`/category/${cat.slug}`}
+                                    href={`/categories/${cat.slug}`}
                                     onClick={closeAll}
                                     className="flex items-center px-3 py-1.5 rounded-md text-[13px] font-semibold text-slate-800 dark:text-slate-100 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
                                   >
@@ -325,7 +325,7 @@ export default function CategoryNav() {
                                     onMouseEnter={() => handleSubHover(item)}
                                   >
                                     <Link
-                                      href={`/category/${item.slug}`}
+                                      href={`/categories/${item.slug}`}
                                       onClick={closeAll}
                                       className={`flex items-center justify-between px-3 py-1.5 rounded-md text-[13px] transition-colors leading-tight ${
                                         isCurrentSub
@@ -356,7 +356,7 @@ export default function CategoryNav() {
                                 );
                               })}
                               <Link
-                                href={`/category/${cat.slug}`}
+                                href={`/categories/${cat.slug}`}
                                 onClick={closeAll}
                                 className="flex items-center px-3 py-1.5 rounded-md text-[13px] font-semibold text-slate-800 dark:text-slate-100 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
                               >
@@ -407,7 +407,7 @@ export default function CategoryNav() {
                   <div key={cat.slug} className="border-b border-slate-100 dark:border-slate-800/60 last:border-0">
                     <div className="flex items-center">
                       <Link
-                        href={`/category/${cat.slug}`}
+                        href={`/categories/${cat.slug}`}
                         onClick={() => setSidebarOpen(false)}
                         className="flex-1 px-4 py-2.5 text-[13.5px] font-bold text-slate-800 dark:text-slate-100 hover:text-red-600 dark:hover:text-red-400"
                       >
@@ -428,7 +428,7 @@ export default function CategoryNav() {
                       subs.map((sub) => (
                         <div key={sub.slug} className="pb-1">
                           <Link
-                            href={`/category/${sub.slug}`}
+                            href={`/categories/${sub.slug}`}
                             onClick={() => setSidebarOpen(false)}
                             className="block pl-7 pr-4 py-1.5 text-[13px] font-semibold text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400"
                           >
@@ -438,7 +438,7 @@ export default function CategoryNav() {
                             sub.children.map((child, ci) => (
                               <Link
                                 key={`${child.slug}-${ci}`}
-                                href={child.href || `/category/${child.slug}`}
+                                href={child.href || `/categories/${child.slug}`}
                                 onClick={() => setSidebarOpen(false)}
                                 className="block pl-11 pr-4 py-1 text-xs text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
                               >

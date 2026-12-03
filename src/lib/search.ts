@@ -218,7 +218,7 @@ export async function getAutocompleteSuggestions(queryText: string): Promise<Arr
     `SELECT name, slug FROM categories WHERE is_active = 1 AND name ILIKE ? LIMIT 3`,
     [pattern]
   );
-  categories.forEach(c => results.push({ text: c.name, type: 'category', slug: `/category/${c.slug}` }));
+  categories.forEach(c => results.push({ text: c.name, type: 'category', slug: `/categories/${c.slug}` }));
 
   // Brands
   const brands = await query<any[]>(

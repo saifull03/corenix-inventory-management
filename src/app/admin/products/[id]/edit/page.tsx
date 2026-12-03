@@ -207,7 +207,7 @@ export default function EditProductPage() {
 
   const deleteRedirectTarget = (): string => {
     if (redirectChoice === 'home') return '/';
-    if (redirectChoice === 'category' && selectedCategory?.slug) return `/category/${selectedCategory.slug}`;
+    if (redirectChoice === 'category' && selectedCategory?.slug) return `/categories/${selectedCategory.slug}`;
     if (redirectChoice === 'product' && redirectProductSlug) return `/${redirectProductSlug}`;
     return '';
   };

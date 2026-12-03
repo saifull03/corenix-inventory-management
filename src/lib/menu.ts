@@ -37,7 +37,7 @@ export async function getMenuTree(): Promise<TopCategory[]> {
               return {
                 name: ch.name,
                 slug: ch.slug,
-                href: brandSlug ? `/category/${s.slug}?brand=${brandSlug}` : `/category/${ch.slug}`,
+                href: brandSlug ? `/categories/${s.slug}?brand=${brandSlug}` : `/categories/${ch.slug}`,
               };
             });
           return { name: s.name, slug: s.slug, children };

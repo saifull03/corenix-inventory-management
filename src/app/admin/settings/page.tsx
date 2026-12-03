@@ -61,7 +61,7 @@ export default function AdminSettingsPage() {
       <p className="text-sm text-slate-500 mt-1 mb-6">
         The company name is stored in one central place. Change it here and it updates across the whole
         website — logo, footer, page titles, SEO meta titles and descriptions, Google schema, POS receipts
-        and the admin panel. Stored product/category/brand SEO text that mentions the old name is rewritten
+        and the admin panel. Stored product/categories/brand SEO text that mentions the old name is rewritten
         to the new name automatically.
       </p>
 
