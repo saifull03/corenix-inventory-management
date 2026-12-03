@@ -283,6 +283,41 @@ export default function CategoriesManager({ initialCategories }: Props) {
   // Top level categories for parent dropdown
   const rootCategories = categories.filter((c) => !c.parent_id);
   const [togglingMenuId, setTogglingMenuId] = useState<number | null>(null);
+  const [savingPosition, setSavingPosition] = useState(false);
+
+  // The top-level categories currently ON, in the exact order the website menu shows them.
+  const menuBarVisible = categories
+    .filter((c) => !c.parent_id && Boolean(c.is_featured))
+    .sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0) || a.name.localeCompare(b.name));
+
+  // Move one visible category to a chosen 1-based position; the others shift around it.
+  const setMenuPosition = async (cat: CategoryItem, newPos: number) => {
+    const currentPos = menuBarVisible.findIndex((c) => c.id === cat.id) + 1;
+    if (newPos === currentPos || savingPosition) return;
+    const reordered = [...menuBarVisible];
+    const [moved] = reordered.splice(currentPos - 1, 1);
+    reordered.splice(newPos - 1, 0, moved);
+    const orderById = new Map(reordered.map((c, i) => [c.id, i]));
+    const previous = categories;
+    setCategories((prev) =>
+      prev.map((c) => (orderById.has(c.id) ? { ...c, order_index: orderById.get(c.id) } : c))
+    );
+    setSavingPosition(true);
+    try {
+      const res = await fetch('/api/categories/reorder', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ categoryIds: reordered.map((c) => c.id) }),
+      });
+      if (!res.ok) throw new Error('save failed');
+      showToast(`"${cat.name}" moved to position ${newPos} in the menu bar.`);
+    } catch {
+      setCategories(previous);
+      showToast(`Could not save the new position for "${cat.name}". Please try again.`);
+    } finally {
+      setSavingPosition(false);
+    }
+  };
 
   // Show/hide a top-level category in the website's top menu bar.
   // Saves instantly through the normal category update (menu cache is cleared server-side).
@@ -496,8 +531,9 @@ export default function CategoriesManager({ initialCategories }: Props) {
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
             Turn a department ON to show it in the top menu bar of your website, OFF to hide it.
-            Changes apply instantly. Hiding a category does not delete anything — its page and
-            products stay live, customers just won't see it in the menu.
+            Use the position number to choose exactly where it sits in the menu — the others
+            shift around it. Changes apply instantly. Hiding a category does not delete anything —
+            its page and products stay live, customers just won't see it in the menu.
           </p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mt-4">
@@ -513,6 +549,27 @@ export default function CategoriesManager({ initialCategories }: Props) {
                   <span className={`text-xs font-bold ${on ? 'text-slate-800 dark:text-slate-100' : 'text-slate-400 dark:text-slate-500'}`}>
                     {cat.name}
                   </span>
+                  <span className="flex items-center gap-2 shrink-0">
+                    {on ? (
+                      <select
+                        aria-label={`Position of ${cat.name} in the menu bar`}
+                        title="Menu position"
+                        disabled={savingPosition}
+                        value={menuBarVisible.findIndex((c) => c.id === cat.id) + 1}
+                        onChange={(e) => void setMenuPosition(cat, Number(e.target.value))}
+                        className="h-6 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-1 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-50"
+                      >
+                        {menuBarVisible.map((_, i) => (
+                          <option key={i + 1} value={i + 1}>
+                            #{i + 1}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                        Hidden
+                      </span>
+                    )}
                   <button
                     type="button"
                     role="switch"
@@ -530,6 +587,7 @@ export default function CategoriesManager({ initialCategories }: Props) {
                       }`}
                     />
                   </button>
+                  </span>
                 </div>
               );
             })}

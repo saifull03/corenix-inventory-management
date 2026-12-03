@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import { invalidateMenuCache } from '@/lib/menu';
 
 export async function PUT(req: NextRequest) {
   try {
@@ -15,6 +16,7 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: 'Category order contains invalid IDs.' }, { status: 400 });
     }
 
+    invalidateMenuCache();
     for (const [index, categoryId] of ids.entries()) {
       await query(
         'UPDATE categories SET order_index = ? WHERE id = ? AND is_featured = 1',
