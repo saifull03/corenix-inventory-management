@@ -1,5 +1,7 @@
 'use client';
 
+import { confirmDialog } from '@/components/Toast';
+
 import React, { useState, useEffect } from 'react';
 import {
   DollarSign,
@@ -98,7 +100,7 @@ export default function AdminExpensesPage() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Are you sure you want to delete this expense entry?')) return;
+    if (!(await confirmDialog('Are you sure you want to delete this expense entry?'))) return;
     try {
       await fetch(`/api/admin/expenses?id=${id}`, { method: 'DELETE' });
       fetchExpenses();

@@ -1,5 +1,7 @@
 'use client';
 
+import { confirmDialog } from '@/components/Toast';
+
 import React, { useState, useEffect } from 'react';
 import {
   Sliders,
@@ -88,7 +90,7 @@ export default function AdminAttributesPage() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Are you sure you want to delete this attribute?')) return;
+    if (!(await confirmDialog('Are you sure you want to delete this attribute?'))) return;
     try {
       await fetch(`/api/admin/attributes?id=${id}`, { method: 'DELETE' });
       fetchAttributes();

@@ -1,5 +1,7 @@
 'use client';
 
+import { confirmDialog } from '@/components/Toast';
+
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -1322,8 +1324,8 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
             }
           };
 
-          const clearAllSpecsHandler = () => {
-            if (confirm('Clear all specification values?')) {
+          const clearAllSpecsHandler = async () => {
+            if (await confirmDialog('Clear all specification values?')) {
               setSpecs({});
               setCustomSpecs([]);
             }

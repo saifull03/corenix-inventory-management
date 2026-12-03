@@ -1,5 +1,7 @@
 'use client';
 
+import { showToast } from '@/components/Toast';
+
 import React, { useState, useEffect } from 'react';
 import {
   DollarSign,
@@ -250,7 +252,7 @@ export default function ReportsView() {
   // Export CSV functionality
   const handleExportCSV = () => {
     if (items.length === 0) {
-      alert('No sales items to export for the selected filter criteria.');
+      showToast('No sales items to export for the selected filter criteria.', 'warning');
       return;
     }
 

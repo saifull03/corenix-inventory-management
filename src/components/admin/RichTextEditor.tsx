@@ -1,5 +1,7 @@
 'use client';
 
+import { showToast, promptDialog } from '@/components/Toast';
+
 import React, { useEffect, useRef, useState } from 'react';
 
 /**
@@ -135,15 +137,15 @@ export default function RichTextEditor({
     emit();
   };
 
-  const addLink = () => {
-    const url = window.prompt('Link URL (https://…)');
+  const addLink = async () => {
+    const url = await promptDialog('Link URL (https://…)');
     if (url) cmd('createLink', url);
   };
 
-  const insertTable = () => {
-    const rows = Math.min(10, Math.max(1, Number(window.prompt('Table rows', '3')) || 0));
+  const insertTable = async () => {
+    const rows = Math.min(10, Math.max(1, Number(await promptDialog('Table rows', '3')) || 0));
     if (!rows) return;
-    const cols = Math.min(8, Math.max(1, Number(window.prompt('Table columns', '3')) || 0));
+    const cols = Math.min(8, Math.max(1, Number(await promptDialog('Table columns', '3')) || 0));
     if (!cols) return;
     let html = '<table style="border-collapse:collapse;width:100%;margin:12px 0;">';
     for (let r = 0; r < rows; r++) {
@@ -157,22 +159,22 @@ export default function RichTextEditor({
     insertHTML(html);
   };
 
-  const insertVideo = () => {
-    const url = window.prompt('YouTube or Vimeo URL');
+  const insertVideo = async () => {
+    const url = await promptDialog('YouTube or Vimeo URL');
     if (!url) return;
     let embed = '';
     const yt = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/);
     const vm = url.match(/vimeo\.com\/(\d+)/);
     if (yt) embed = `https://www.youtube.com/embed/${yt[1]}`;
     else if (vm) embed = `https://player.vimeo.com/video/${vm[1]}`;
-    if (!embed) { window.alert('That does not look like a YouTube or Vimeo link.'); return; }
+    if (!embed) { showToast('That does not look like a YouTube or Vimeo link.', 'warning'); return; }
     insertHTML(
       `<p style="margin:12px 0;"><iframe src="${embed}" style="width:100%;aspect-ratio:16/9;border:0;" allowfullscreen="allowfullscreen"></iframe></p><p></p>`
     );
   };
 
-  const insertImageFromUrl = () => {
-    const url = window.prompt('Image URL (https://…)');
+  const insertImageFromUrl = async () => {
+    const url = await promptDialog('Image URL (https://…)');
     if (url) insertHTML(`<img src="${url}" alt="" style="max-width:100%;height:auto;" />`);
   };
 
@@ -190,10 +192,10 @@ export default function RichTextEditor({
       if (data?.success && data?.url) {
         insertHTML(`<img src="${data.url}" alt="${file.name}" style="max-width:100%;height:auto;" />`);
       } else {
-        window.alert(data?.error || 'Image upload failed.');
+        showToast(data?.error || 'Image upload failed.', 'error');
       }
     } catch {
-      window.alert('Image upload failed.');
+      showToast('Image upload failed.', 'error');
     } finally {
       setUploading(false);
     }

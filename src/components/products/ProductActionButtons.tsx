@@ -15,6 +15,9 @@ import {
 import { Product } from '@/lib/types';
 import { useCart } from '@/context/CartContext';
 import { useProductVariant } from './ProductVariantContext';
+import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
+import { showToast } from '@/components/Toast';
 
 // The buy/action block of the product page. It renders in the right-hand
 // info column, directly under the Key Features box.
@@ -24,6 +27,40 @@ export default function ProductActionButtons({ product }: { product: Product }) 
   const [added, setAdded] = useState(false);
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isCompared, setIsCompared] = useState(false);
+  // Notify-me (restock / launch) interactive dialog state
+  const [notifyKind, setNotifyKind] = useState<'restock' | 'launch' | null>(null);
+  const [notifyContact, setNotifyContact] = useState('');
+  const [notifySending, setNotifySending] = useState(false);
+  const [notified, setNotified] = useState(false);
+
+  const submitNotify = async () => {
+    if (!notifyKind || notifySending) return;
+    setNotifySending(true);
+    try {
+      const res = await fetch('/api/stock-notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ product_id: product.id, contact: notifyContact, kind: notifyKind }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || 'Could not save your request. Please try again.', 'error');
+        return;
+      }
+      setNotified(true);
+      setNotifyKind(null);
+      showToast(
+        notifyKind === 'launch'
+          ? `Done! We'll notify you at ${notifyContact} the moment "${product.name}" launches.`
+          : `Done! We'll notify you at ${notifyContact} as soon as "${product.name}" is back in stock.`,
+        'success'
+      );
+    } catch {
+      showToast('Could not save your request. Please check your connection and try again.', 'error');
+    } finally {
+      setNotifySending(false);
+    }
+  };
 
   const regularPrice = Number(product.selling_price || 0);
   const rawDiscount = (product.discount_price !== null && product.discount_price !== undefined)
@@ -129,16 +166,20 @@ export default function ProductActionButtons({ product }: { product: Product }) 
         ) : isOutOfStock ? (
           <button
             type="button"
-            onClick={() => alert(`We'll notify you when "${product.name}" is back!`)}
-            className="flex-1 h-11 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-navy-900 text-slate-600 dark:text-slate-300 font-bold text-sm flex items-center justify-center gap-2 hover:bg-slate-50 transition-colors"
+            onClick={() => (notified ? undefined : setNotifyKind('restock'))}
+            className={`flex-1 h-11 rounded-lg font-bold text-sm flex items-center justify-center gap-2 transition-colors ${
+              notified
+                ? 'bg-emerald-600 text-white cursor-default'
+                : 'border border-slate-300 dark:border-slate-600 bg-white dark:bg-navy-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50'
+            }`}
           >
-            <Bell className="w-4 h-4" />
-            <span>Notify Me</span>
+            {notified ? <Check className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
+            <span>{notified ? "You're on the List" : 'Notify Me'}</span>
           </button>
         ) : isUpcoming ? (
           <button
             type="button"
-            onClick={() => alert(`You'll be notified on launch of "${product.name}"!`)}
+            onClick={() => (notified ? undefined : setNotifyKind('launch'))}
             className="flex-1 h-11 rounded-lg bg-amber-500 hover:bg-amber-400 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-sm"
           >
             <span>Notify on Release</span>
@@ -225,6 +266,54 @@ export default function ProductActionButtons({ product }: { product: Product }) 
           <span>Add to Custom PC Build ({product.pc_builder_component?.toUpperCase()})</span>
         </Link>
       )}
+
+      {/* Notify-me dialog (restock / launch) — the request is really saved */}
+      {notifyKind &&
+        createPortal(
+          <div className="fixed inset-0 z-[125] flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-black/50" onClick={() => !notifySending && setNotifyKind(null)} />
+            <div className="relative w-full max-w-sm rounded-2xl bg-white dark:bg-navy-900 shadow-2xl border border-slate-200 dark:border-slate-700 p-5">
+              <button
+                type="button"
+                onClick={() => setNotifyKind(null)}
+                className="absolute top-3 right-3 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+              <div className="flex items-center gap-2 mb-1.5">
+                <Bell className="w-5 h-5 text-[#2340D0] dark:text-[#4F6BEA]" />
+                <h3 className="text-base font-black text-slate-900 dark:text-white">
+                  {notifyKind === 'launch' ? 'Notify on Release' : 'Notify Me When Available'}
+                </h3>
+              </div>
+              <p className="text-[13px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                {notifyKind === 'launch' ? (
+                  <>Enter your email or mobile number and we'll let you know the moment <strong className="text-slate-700 dark:text-slate-200">{product.name}</strong> launches.</>
+                ) : (
+                  <>Enter your email or mobile number and we'll let you know as soon as <strong className="text-slate-700 dark:text-slate-200">{product.name}</strong> is back in stock.</>
+                )}
+              </p>
+              <input
+                autoFocus
+                value={notifyContact}
+                onChange={(e) => setNotifyContact(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') void submitNotify(); }}
+                placeholder="Email or mobile number"
+                className="mt-3 w-full h-11 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-navy-950 px-3 text-sm text-slate-800 dark:text-slate-100 outline-none focus:border-[#2340D0]"
+              />
+              <button
+                type="button"
+                disabled={notifySending || notifyContact.trim().length < 5}
+                onClick={() => void submitNotify()}
+                className="mt-3 w-full h-11 rounded-lg bg-[#2340D0] hover:bg-[#1B32A8] disabled:opacity-50 text-white font-bold text-sm cursor-pointer"
+              >
+                {notifySending ? 'Saving…' : 'Notify Me'}
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

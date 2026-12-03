@@ -6,6 +6,7 @@ import { SITE_URL, DEFAULT_OG_IMAGE } from '@/lib/site';
 import { getSiteName } from '@/lib/site-settings';
 import SiteNameProvider from '@/components/SiteNameProvider';
 import MenuProvider from '@/components/MenuProvider';
+import ToastProvider from '@/components/Toast';
 import { getMenuTree } from '@/lib/menu';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -63,6 +64,7 @@ export default async function RootLayout({
             <SiteNameProvider initialName={siteName}>
               <MenuProvider initialTree={menuTree}>
                 {children}
+                <ToastProvider />
               </MenuProvider>
             </SiteNameProvider>
           </CartProvider>

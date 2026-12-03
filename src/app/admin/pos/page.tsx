@@ -1,5 +1,7 @@
 'use client';
 
+import { showToast } from '@/components/Toast';
+
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useSiteName } from '@/components/SiteNameProvider';
 import Link from 'next/link';
@@ -312,7 +314,7 @@ export default function PosPage() {
   // 4. Product Selection Handler
   const handleProductClick = (product: ProductItem) => {
     if (product.stock_quantity <= 0) {
-      alert(`"${product.name}" is currently out of stock at this branch.`);
+      showToast(`"${product.name}" is currently out of stock at this branch.`, 'warning');
       return;
     }
 
@@ -332,7 +334,7 @@ export default function PosPage() {
 
     if (existing) {
       if (existing.qty + 1 > product.stock_quantity) {
-        alert(`Cannot add more than available branch stock (${product.stock_quantity} units).`);
+        showToast(`Cannot add more than available branch stock (${product.stock_quantity} units).`, 'error');
         return;
       }
       setCart(cart.map((item) => (item.id === cartLineId ? { ...item, qty: item.qty + 1 } : item)));
@@ -365,7 +367,7 @@ export default function PosPage() {
     const alreadyInCart = cart.some((c) => c.serialNumber && c.serialNumber.trim().toUpperCase() === serialUpper);
 
     if (alreadyInCart) {
-      alert(`Serial Number "${serialNumber}" is already in your current sale ticket!`);
+      showToast(`Serial Number "${serialNumber}" is already in your current sale ticket!`, 'warning');
       return;
     }
 
@@ -410,7 +412,7 @@ export default function PosPage() {
             }
             const newQty = item.qty + delta;
             if (newQty > item.maxStock) {
-              alert(`Maximum available branch stock is ${item.maxStock} units.`);
+              showToast(`Maximum available branch stock is ${item.maxStock} units.`, 'warning');
               return item;
             }
             if (newQty <= 0) {
@@ -440,7 +442,7 @@ export default function PosPage() {
   // 5. Checkout Confirmation & Submission
   const handleInitiateCheckout = () => {
     if (cart.length === 0) {
-      alert('Your sale ticket is empty. Please add items to proceed.');
+      showToast('Your sale ticket is empty. Please add items to proceed.', 'warning');
       return;
     }
     setErrorMessage('');
@@ -1818,7 +1820,7 @@ export default function PosPage() {
                                   setActiveTab('pos');
                                 }
                               } catch (err) {
-                                alert('Failed to load order receipt.');
+                                showToast('Failed to load order receipt.', 'error');
                               }
                             }}
                             className="px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-slate-800 text-sky-700 dark:text-brand-300 font-bold text-[11px] hover:bg-sky-100 dark:hover:bg-slate-700 transition-colors flex items-center gap-1 mx-auto cursor-pointer"
@@ -2282,7 +2284,7 @@ export default function PosPage() {
                   onClick={() => {
                     const selectedList = Object.values(pcBuilderSelections).filter(Boolean) as ProductItem[];
                     if (selectedList.length === 0) {
-                      alert('Please select at least one component to assemble.');
+                      showToast('Please select at least one component to assemble.', 'warning');
                       return;
                     }
 

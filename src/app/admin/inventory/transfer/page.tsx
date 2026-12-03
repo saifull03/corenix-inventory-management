@@ -1,5 +1,7 @@
 'use client';
 
+import { showToast, confirmDialog } from '@/components/Toast';
+
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
@@ -160,10 +162,10 @@ export default function StockTransferPage() {
   }, [fromBranchId, searchQuery]);
 
   // 3. Reset manifest if source branch changes
-  const handleFromBranchChange = (newBranchId: number) => {
+  const handleFromBranchChange = async (newBranchId: number) => {
     if (newBranchId !== fromBranchId) {
       if (manifest.length > 0) {
-        if (confirm('Changing source location will clear currently added items. Proceed?')) {
+        if (await confirmDialog('Changing source location will clear currently added items. Proceed?')) {
           setFromBranchId(newBranchId);
           setManifest([]);
           if (toBranchId === newBranchId) {
@@ -231,7 +233,7 @@ export default function StockTransferPage() {
     if (!serialModalProduct) return;
 
     if (serialModalProduct.requires_serial && modalSelectedSerials.length === 0) {
-      alert(`Please select at least 1 serial number for "${serialModalProduct.name}".`);
+      showToast(`Please select at least 1 serial number for "${serialModalProduct.name}".`, 'warning');
       return;
     }
 
@@ -313,12 +315,12 @@ export default function StockTransferPage() {
   // 11. Submit Transfer
   const handleSubmitTransfer = async () => {
     if (fromBranchId === toBranchId) {
-      alert('Source and destination locations cannot be the same.');
+      showToast('Source and destination locations cannot be the same.', 'error');
       return;
     }
 
     if (manifest.length === 0) {
-      alert('Please add at least one product to transfer.');
+      showToast('Please add at least one product to transfer.', 'warning');
       return;
     }
 
@@ -326,9 +328,9 @@ export default function StockTransferPage() {
     for (const item of manifest) {
       if (item.product.requires_serial && item.product.serials && item.product.serials.length > 0) {
         if (item.selectedSerials.length !== item.quantity) {
-          alert(
+          showToast(
             `Serial mismatch for "${item.product.name}": ${item.quantity} units requested, but ${item.selectedSerials.length} serial numbers selected. Please click "Change Serials" to assign them.`
-          );
+          , 'info');
           return;
         }
       }
@@ -366,11 +368,11 @@ export default function StockTransferPage() {
         fetchProductsForSource();
         fetchHistory();
       } else {
-        alert(data.error || 'Failed to complete transfer.');
+        showToast(data.error || 'Failed to complete transfer.', 'error');
       }
     } catch (err: any) {
       console.error('Transfer submission error:', err);
-      alert('An unexpected error occurred during transfer.');
+      showToast('An unexpected error occurred during transfer.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -416,7 +418,7 @@ export default function StockTransferPage() {
 
   // 14. Receive In-Transit Transfer
   const handleReceiveTransfer = async (id: number) => {
-    if (!confirm('Confirm receiving this stock transfer at your branch? Inventory and serial numbers will be immediately credited.')) {
+    if (!(await confirmDialog('Confirm receiving this stock transfer at your branch? Inventory and serial numbers will be immediately credited.'))) {
       return;
     }
     try {
@@ -427,14 +429,14 @@ export default function StockTransferPage() {
       });
       const data = await res.json();
       if (data.success) {
-        alert('Stock transfer marked as received successfully! Inventory and serial numbers moved.');
+        showToast('Stock transfer marked as received successfully! Inventory and serial numbers moved.', 'success');
         if (selectedTransferDetail && selectedTransferDetail.id === id) {
           viewTransferDetail(id);
         }
         fetchHistory();
         fetchProductsForSource();
       } else {
-        alert(data.error || 'Failed to mark as received.');
+        showToast(data.error || 'Failed to mark as received.', 'error');
       }
     } catch (e) {
       console.error('Error receiving transfer:', e);

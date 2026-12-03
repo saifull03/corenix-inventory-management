@@ -1,5 +1,7 @@
 'use client';
 
+import { showToast, confirmDialog } from '@/components/Toast';
+
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -544,17 +546,17 @@ function PurchasesContent() {
 
   // Delete Other House Sale
   const handleDeleteOtherHouseSale = async (id: number, invoiceNo: string) => {
-    if (!confirm(`Are you sure you want to delete Sale Invoice #${invoiceNo}? This will restore the serial number to stock.`)) return;
+    if (!(await confirmDialog(`Are you sure you want to delete Sale Invoice #${invoiceNo}? This will restore the serial number to stock.`))) return;
     try {
       const res = await fetch(`/api/admin/purchases/other-house/sales?id=${id}`, { method: 'DELETE' });
       const data = await res.json();
       if (data.success) {
         fetchOtherHouseSales();
       } else {
-        alert(data.error || 'Failed to delete sale');
+        showToast(data.error || 'Failed to delete sale', 'error');
       }
     } catch (err: any) {
-      alert(err.message || 'Error deleting sale');
+      showToast(err.message || 'Error deleting sale', 'error');
     }
   };
 
@@ -625,17 +627,17 @@ function PurchasesContent() {
   };
 
   const handleDeletePartnerHouse = async (id: number, name: string) => {
-    if (!confirm(`Are you sure you want to remove "${name}" from registered partner houses?`)) return;
+    if (!(await confirmDialog(`Are you sure you want to remove "${name}" from registered partner houses?`))) return;
     try {
       const res = await fetch(`/api/admin/partner-houses?id=${id}`, { method: 'DELETE' });
       const data = await res.json();
       if (data.success) {
         fetchPartnerHouses();
       } else {
-        alert(data.error || 'Failed to delete partner house');
+        showToast(data.error || 'Failed to delete partner house', 'error');
       }
     } catch (err: any) {
-      alert(err.message || 'Error deleting partner house');
+      showToast(err.message || 'Error deleting partner house', 'error');
     }
   };
 
@@ -763,7 +765,7 @@ function PurchasesContent() {
 
   const exportLedgerToCSV = () => {
     if (!ledgerData?.activities || ledgerData.activities.length === 0) {
-      alert('No ledger transactions available to export.');
+      showToast('No ledger transactions available to export.', 'warning');
       return;
     }
 

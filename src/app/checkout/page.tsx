@@ -1,5 +1,7 @@
 'use client';
 
+import { showToast } from '@/components/Toast';
+
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Navbar from '@/components/layout/Navbar';
@@ -114,10 +116,10 @@ export default function CheckoutPage() {
         setOrderConfirmed(data);
         if (hasCartItems) clearCart();
       } else {
-        alert(data.error || 'Failed to place order.');
+        showToast(data.error || 'Failed to place order.', 'error');
       }
     } catch (err: any) {
-      alert('Error connecting to checkout server.');
+      showToast('Error connecting to checkout server.', 'error');
     } finally {
       setIsSubmitting(false);
     }

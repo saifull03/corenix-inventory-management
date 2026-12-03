@@ -1,5 +1,7 @@
 'use client';
 
+import { showToast } from '@/components/Toast';
+
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import Navbar from '@/components/layout/Navbar';
@@ -240,7 +242,7 @@ export default function PcBuilderPage() {
               const targetProduct = prods.find((p: any) => p.id === pid);
               if (targetProduct) {
                 if (!isProductEligibleForPcBuilder(targetProduct)) {
-                  alert(`Notice: Only "In Stock" products can be added to the PC Builder. "${targetProduct.name}" is currently marked as "${targetProduct.stock_status || 'Unavailable'}".`);
+                  showToast(`Notice: Only "In Stock" products can be added to the PC Builder. "${targetProduct.name}" is currently marked as "${targetProduct.stock_status || 'Unavailable'}".`, 'warning');
                 } else {
                   setSlots(prev => {
                     const legacyMatch = prev.some(
@@ -677,7 +679,7 @@ export default function PcBuilderPage() {
 
   const handleSelectProduct = (slotKey: string, product: any) => {
     if (!isProductEligibleForPcBuilder(product)) {
-      alert(`Only "In Stock" products can be added to the PC Builder. ("${product.name}" is currently ${product.stock_status || 'not in stock'})`);
+      showToast(`Only "In Stock" products can be added to the PC Builder. ("${product.name}" is currently ${product.stock_status || 'not in stock'})`, 'warning');
       return;
     }
     setSlots(slots.map(s => s.key === slotKey ? { ...s, product } : s));
@@ -715,7 +717,7 @@ export default function PcBuilderPage() {
   const handleShare = () => {
     const code = 'CRX-' + Math.random().toString(36).substring(2, 8).toUpperCase();
     setShareCode(code);
-    alert(`Build Saved! Share Code: ${code}\nShare URL: https://corenix.com.bd/pc-builder?share=${code}`);
+    showToast(`Build Saved! Share Code: ${code}\nShare URL: https://corenix.com.bd/pc-builder?share=${code}`, 'success');
   };
 
   const handleOpenQuotation = () => {
@@ -762,10 +764,10 @@ export default function PcBuilderPage() {
   const handleAddToCart = () => {
     const selected = slots.filter(s => s.product);
     if (selected.length === 0) {
-      alert('Please select at least one component to add your build to cart.');
+      showToast('Please select at least one component to add your build to cart.', 'warning');
       return;
     }
-    alert(`Success! Added all ${selected.length} custom build components to cart (Total: ৳${totalPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}).`);
+    showToast(`Success! Added all ${selected.length} custom build components to cart (Total: ৳${totalPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}).`, 'success');
   };
 
   const activeSlotObj = slots.find(s => s.key === selectingSlot);

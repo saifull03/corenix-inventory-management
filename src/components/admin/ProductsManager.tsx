@@ -1,5 +1,6 @@
 'use client';
 
+
 import React, { useState, useMemo, useEffect } from 'react';
 import { adminAlert } from '@/lib/admin-events';
 import Link from 'next/link';
@@ -124,7 +125,8 @@ export default function ProductsManager({ initialProducts }: Props) {
   const [copiedSku, setCopiedSku] = useState<string | null>(null);
   const [updatingFlag, setUpdatingFlag] = useState<{ id: number; field: 'is_featured' | 'is_hot' } | null>(null);
   const [updatingStockStatusId, setUpdatingStockStatusId] = useState<number | null>(null);
-  const showToast = (text: string) => adminAlert({ type: 'success', title: text.replace(/ ?[✅⭐]/g, '') });
+  const showToast = (text: string, type: 'success' | 'error' | 'warning' | 'info' = 'success') =>
+    adminAlert({ type, title: text.replace(/ ?[✅⭐]/g, '') });
   // Bulk multi-select state
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [bulkWorking, setBulkWorking] = useState(false);
@@ -224,7 +226,7 @@ export default function ProductsManager({ initialProducts }: Props) {
           return p;
         })
       );
-      alert('Error updating status: ' + err.message);
+      showToast('Error updating status: ' + err.message, 'error');
     } finally {
       setUpdatingFlag(null);
     }
@@ -269,7 +271,7 @@ export default function ProductsManager({ initialProducts }: Props) {
           return p;
         })
       );
-      alert('Error updating stock status: ' + err.message);
+      showToast('Error updating stock status: ' + err.message, 'error');
     } finally {
       setUpdatingStockStatusId(null);
     }
@@ -396,7 +398,7 @@ export default function ProductsManager({ initialProducts }: Props) {
       resetRedirectPicker();
       showToast(`${data.processedIds.length} product(s) archived ✅`);
     } catch (err: any) {
-      alert('Error archiving products: ' + err.message);
+      showToast('Error archiving products: ' + err.message, 'error');
     } finally {
       setBulkWorking(false);
     }
@@ -428,7 +430,7 @@ export default function ProductsManager({ initialProducts }: Props) {
         showToast(`${data.processedIds.length} product(s) deleted permanently ✅`);
       }
     } catch (err: any) {
-      alert('Error deleting products: ' + err.message);
+      showToast('Error deleting products: ' + err.message, 'error');
     } finally {
       setBulkWorking(false);
     }
@@ -460,7 +462,7 @@ export default function ProductsManager({ initialProducts }: Props) {
       setRedirectsList(prev => prev.filter(r => r.id !== id));
       showToast('Redirect removed ✅');
     } catch (err: any) {
-      alert('Error removing redirect: ' + err.message);
+      showToast('Error removing redirect: ' + err.message, 'error');
     }
   };
 
@@ -499,7 +501,7 @@ export default function ProductsManager({ initialProducts }: Props) {
       router.refresh();
       showToast('Product restored and published again ✅');
     } catch (err: any) {
-      alert('Error restoring product: ' + err.message);
+      showToast('Error restoring product: ' + err.message, 'error');
     }
   };
 
@@ -521,7 +523,7 @@ export default function ProductsManager({ initialProducts }: Props) {
       loadArchiveData();
       setProducts(prev => prev.filter(p => p.id !== id));
     } catch (err: any) {
-      alert(err.message);
+      showToast(err.message, 'info');
     }
   };
 
@@ -548,7 +550,7 @@ export default function ProductsManager({ initialProducts }: Props) {
       showToast(`${processed.length} product(s) restored and published ✅`);
       loadArchiveData();
     } catch (err: any) {
-      alert('Error restoring products: ' + err.message);
+      showToast('Error restoring products: ' + err.message, 'error');
     } finally {
       setArchiveBulkWorking(false);
     }
@@ -589,7 +591,7 @@ export default function ProductsManager({ initialProducts }: Props) {
       }
       loadArchiveData();
     } catch (err: any) {
-      alert('Error deleting products: ' + err.message);
+      showToast('Error deleting products: ' + err.message, 'error');
     } finally {
       setArchiveBulkWorking(false);
     }

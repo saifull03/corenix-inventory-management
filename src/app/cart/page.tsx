@@ -1,5 +1,7 @@
 'use client';
 
+import { showToast } from '@/components/Toast';
+
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Navbar from '@/components/layout/Navbar';
@@ -31,12 +33,12 @@ export default function CartPage() {
     e.preventDefault();
     if (couponCode.trim().toUpperCase() === 'CORENIX500') {
       setDiscount(500);
-      alert('Success! ৳500 discount promo code applied.');
+      showToast('Success! ৳500 discount promo code applied.', 'success');
     } else if (couponCode.trim().toUpperCase() === 'CORENIX1000') {
       setDiscount(1000);
-      alert('Success! ৳1,000 VIP discount promo code applied.');
+      showToast('Success! ৳1,000 VIP discount promo code applied.', 'success');
     } else {
-      alert('Invalid coupon code. Try "CORENIX500"');
+      showToast('Invalid coupon code. Try "CORENIX500"', 'error');
     }
   };
 
