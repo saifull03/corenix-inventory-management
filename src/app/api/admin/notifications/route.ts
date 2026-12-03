@@ -9,10 +9,23 @@ const DEFAULT_MIN_STOCK = 5;
 // branch, so it is excluded unless explicitly requested.
 const SALES_BRANCH_IDS = [1, 2, 3];
 
+// The admin UI polls this endpoint every 30s from two components at
+// once, and each run aggregates orders + stock alerts over the whole
+// catalogue. A 30s in-memory cache (per branch filter) makes repeat
+// polls nearly free; the data is advisory and already poll-based.
+const notifCache = new Map<string, { at: number; payload: any }>();
+const NOTIF_TTL_MS = 30_000;
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const branch = searchParams.get('branch'); // 'all', 'shop1', 'shop2', 'wh', 'rma', or branch ID
+
+    const cacheKey = branch || 'all';
+    const cached = notifCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < NOTIF_TTL_MS) {
+      return NextResponse.json(cached.payload);
+    }
 
     // 1. Fetch recent orders (last 48 hours or latest 25 orders)
     let orderSql = `
@@ -190,7 +203,7 @@ export async function GET(req: NextRequest) {
       return b.timestamp - a.timestamp;
     });
 
-    return NextResponse.json({
+    const payload = {
       success: true,
       notifications,
       safeStockThreshold: DEFAULT_MIN_STOCK,
@@ -201,7 +214,9 @@ export async function GET(req: NextRequest) {
         outOfStockCount: outOfStockCount,
         totalStockAlerts: rawStockFiltered.length,
       },
-    });
+    };
+    notifCache.set(cacheKey, { at: Date.now(), payload });
+    return NextResponse.json(payload);
   } catch (error: any) {
     console.error('Fetch notifications error:', error);
     return NextResponse.json({ success: false, error: 'Failed to fetch notifications' }, { status: 500 });

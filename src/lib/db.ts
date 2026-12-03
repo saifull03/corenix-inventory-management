@@ -12,7 +12,7 @@ declare global {
 function createPool(): Pool {
   const url = process.env.DATABASE_URL;
   if (url) {
-    return new Pool({ connectionString: url, max: 10 });
+    return new Pool({ connectionString: url, max: 10, keepAlive: true });
   }
   return new Pool({
     host: process.env.PGHOST || '127.0.0.1',
@@ -21,6 +21,7 @@ function createPool(): Pool {
     password: process.env.PGPASSWORD,
     database: process.env.PGDATABASE || 'corenix_db',
     max: 10,
+    keepAlive: true,
     ...(process.env.PGSSL === 'true'
       ? { ssl: { rejectUnauthorized: false } }
       : {}),
@@ -29,9 +30,9 @@ function createPool(): Pool {
 
 const pool: Pool = global._pgPool || createPool();
 
-if (process.env.NODE_ENV !== 'production') {
-  global._pgPool = pool;
-}
+// Always memoize the pool on the global so warm serverless instances and
+// module reloads share one pool instead of leaking new pools per load.
+global._pgPool = pool;
 
 export default pool;
 

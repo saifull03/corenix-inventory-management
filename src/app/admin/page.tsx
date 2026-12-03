@@ -32,7 +32,8 @@ export default async function AdminDashboardPage() {
   const isSuper = isSuperAdmin(currentUser);
   const managerBranchId = !isSuper && currentUser?.branch_id ? currentUser.branch_id : null;
 
-  // 1. Fetch total sales & revenue (filtered by branch if store manager)
+  // All dashboard aggregates are independent — run them in parallel
+  // instead of one after another (this was 9 sequential DB round trips).
   const salesSql = managerBranchId
     ? `SELECT
          COUNT(*) as total_orders,
@@ -45,9 +46,7 @@ export default async function AdminDashboardPage() {
          COALESCE(SUM(gross_profit), 0) as total_profit
        FROM orders`;
   const salesParams = managerBranchId ? [managerBranchId] : [];
-  const salesStats = await query<any[]>(salesSql, salesParams);
 
-  // 1b. Fetch Today's sales & orders for active branch
   const todaySalesSql = managerBranchId
     ? `SELECT
          COUNT(*) as today_orders,
@@ -59,22 +58,19 @@ export default async function AdminDashboardPage() {
          COALESCE(SUM(total_amount), 0) as today_revenue,
          COALESCE(SUM(gross_profit), 0) as today_profit
        FROM orders WHERE DATE(created_at) = CURRENT_DATE`;
-  const todayStats = await query<any[]>(todaySalesSql, salesParams);
 
-  // 2. Fetch inventory valuation
   const inventorySql = managerBranchId
     ? `SELECT
          COUNT(DISTINCT inv.product_id) as total_products,
-         COALESCE(SUM(inv.quantity * p.purchase_cost), 0) as total_inventory_value,
+         COALESCE(SUM(inv.quantity * p.purchase_cost), 0) as total_inventory_value
        FROM inventory inv
        JOIN products p ON inv.product_id = p.id
        WHERE inv.branch_id = ?`
     : `SELECT
          COUNT(DISTINCT product_id) as total_products,
-         COALESCE(SUM(inv.quantity * p.purchase_cost), 0) as total_inventory_value,
+         COALESCE(SUM(inv.quantity * p.purchase_cost), 0) as total_inventory_value
        FROM inventory inv
        JOIN products p ON inv.product_id = p.id`;
-  const inventoryStats = await query<any[]>(inventorySql, salesParams);
 
   // Low-stock count with the same rules as the notification center:
   // per product (not per inventory row), against the product's own
@@ -84,7 +80,7 @@ export default async function AdminDashboardPage() {
   const lowStockScope = managerBranchId
     ? `AND inv.branch_id = ${Number(managerBranchId)}`
     : `AND inv.branch_id IN (1, 2, 3)`;
-  const lowStockRows = await query<any[]>(`
+  const lowStockSql = `
     SELECT COUNT(*) as low_stock_count FROM (
       SELECT p.id
       FROM inventory inv
@@ -97,32 +93,8 @@ export default async function AdminDashboardPage() {
               AND (p.stock_status = 'In Stock'
                    OR EXISTS (SELECT 1 FROM order_items oi WHERE oi.product_id = p.id)
                    OR EXISTS (SELECT 1 FROM inventory_transactions it WHERE it.product_id = p.id)))
-    ) t`);
-  if (inventoryStats[0]) {
-    inventoryStats[0].low_stock_count = lowStockRows[0]?.low_stock_count || 0;
-  }
+    ) t`;
 
-  // 3. Fetch RMA cases stats & total RMA cost
-  const rmaStats = await query<any[]>(
-    `SELECT
-       COUNT(*) as total_cases,
-       COALESCE(SUM(CASE WHEN status != 'closed' AND status != 'delivered' THEN 1 ELSE 0 END), 0) as pending_rma,
-       COALESCE(SUM(total_rma_cost), 0) as total_rma_cost
-     FROM rma_cases`
-  );
-
-  // 4. Fetch branch-wise breakdown
-  const branchBreakdown = await query<any[]>(
-    `SELECT
-       b.name, b.code, b.type,
-       COALESCE(SUM(inv.quantity), 0) as stock_units,
-       COALESCE((SELECT SUM(o.total_amount) FROM orders o WHERE o.branch_id = b.id), 0) as total_sales
-     FROM branches b
-     LEFT JOIN inventory inv ON b.id = inv.branch_id
-     GROUP BY b.id, b.name, b.code, b.type`
-  );
-
-  // 5. Recent orders
   const recentOrdersSql = managerBranchId
     ? `SELECT o.id, o.order_number, o.total_amount, o.order_status, o.payment_status,
               o.payment_method, o.created_at, b.name as branch_name, c.name as customer_name
@@ -139,25 +111,48 @@ export default async function AdminDashboardPage() {
        LEFT JOIN customers c ON o.customer_id = c.id
        ORDER BY o.created_at DESC
        LIMIT 5`;
-  const recentOrders = await query<any[]>(recentOrdersSql, salesParams);
 
-  // 6. Promotional stats (Trending & Hot Deals)
-  const promoStats = await query<any[]>(
-    `SELECT
-       COALESCE(SUM(CASE WHEN is_featured = 1 THEN 1 ELSE 0 END), 0) as trending_count,
-       COALESCE(SUM(CASE WHEN is_hot = 1 THEN 1 ELSE 0 END), 0) as hot_deals_count
-     FROM products WHERE status = 'published'`
-  );
-
-  // 7. Recent Admin & Staff Audit Logs (Only for Super Admin)
-  const recentAuditLogs = isSuper
-    ? await query<any[]>(
-        `SELECT id, user_id, user_name, role_name, module, action, record_id, new_data_json, created_at
-         FROM audit_logs
-         ORDER BY id DESC
-         LIMIT 6`
-      )
-    : [];
+  const [salesStats, todayStats, inventoryStats, lowStockRows, rmaStats, branchBreakdown, recentOrders, promoStats, recentAuditLogs] =
+    await Promise.all([
+      query<any[]>(salesSql, salesParams),
+      query<any[]>(todaySalesSql, salesParams),
+      query<any[]>(inventorySql, salesParams),
+      query<any[]>(lowStockSql),
+      query<any[]>(
+        `SELECT
+           COUNT(*) as total_cases,
+           COALESCE(SUM(CASE WHEN status != 'closed' AND status != 'delivered' THEN 1 ELSE 0 END), 0) as pending_rma,
+           COALESCE(SUM(total_rma_cost), 0) as total_rma_cost
+         FROM rma_cases`
+      ),
+      query<any[]>(
+        `SELECT
+           b.name, b.code, b.type,
+           COALESCE(SUM(inv.quantity), 0) as stock_units,
+           COALESCE((SELECT SUM(o.total_amount) FROM orders o WHERE o.branch_id = b.id), 0) as total_sales
+         FROM branches b
+         LEFT JOIN inventory inv ON b.id = inv.branch_id
+         GROUP BY b.id, b.name, b.code, b.type`
+      ),
+      query<any[]>(recentOrdersSql, salesParams),
+      query<any[]>(
+        `SELECT
+           COALESCE(SUM(CASE WHEN is_featured = 1 THEN 1 ELSE 0 END), 0) as trending_count,
+           COALESCE(SUM(CASE WHEN is_hot = 1 THEN 1 ELSE 0 END), 0) as hot_deals_count
+         FROM products WHERE status = 'published'`
+      ),
+      isSuper
+        ? query<any[]>(
+            `SELECT id, user_id, user_name, role_name, module, action, record_id, new_data_json, created_at
+             FROM audit_logs
+             ORDER BY id DESC
+             LIMIT 6`
+          )
+        : Promise.resolve([] as any[]),
+    ]);
+  if (inventoryStats[0]) {
+    inventoryStats[0].low_stock_count = lowStockRows[0]?.low_stock_count || 0;
+  }
 
   const stats = {
     revenue: Number(salesStats[0]?.total_revenue || 0),

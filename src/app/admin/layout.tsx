@@ -14,11 +14,25 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  // If this browser session already verified staff access once, show the
+  // dashboard immediately and re-verify in the background — the blocking
+  // "Verifying Admin Access" spinner on every load made the whole admin
+  // feel laggy. (Server-side middleware still guards every admin route;
+  // this check is a UX gate only.)
   const [authChecking, setAuthChecking] = useState(true);
   const [isStaff, setIsStaff] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
+    // Fast path: this browser session verified staff access before —
+    // show the dashboard right away; the fetch below still re-verifies
+    // and redirects if the session has actually expired.
+    try {
+      if (sessionStorage.getItem('bytex_admin_ok') === '1') {
+        setIsStaff(true);
+        setAuthChecking(false);
+      }
+    } catch {}
     async function verifyAdminAccess() {
       try {
         const res = await fetch('/api/auth/me');
@@ -27,15 +41,31 @@ export default function AdminLayout({
         if (!isMounted) return;
 
         if (data.authenticated && data.userType === 'staff' && data.user) {
+          try {
+            sessionStorage.setItem('bytex_admin_ok', '1');
+          } catch {}
           setIsStaff(true);
           setAuthChecking(false);
         } else {
+          try {
+            sessionStorage.removeItem('bytex_admin_ok');
+          } catch {}
           setIsStaff(false);
           setAuthChecking(false);
           router.replace('/account?mode=login&error=admin_access_required');
         }
       } catch (err) {
         if (!isMounted) return;
+        // A network hiccup during a background re-check must not kick a
+        // session-verified staff member back to the spinner.
+        let cachedOk = false;
+        try {
+          cachedOk = sessionStorage.getItem('bytex_admin_ok') === '1';
+        } catch {}
+        if (cachedOk) {
+          setAuthChecking(false);
+          return;
+        }
         setIsStaff(false);
         setAuthChecking(false);
         router.replace('/account?mode=login&error=admin_access_required');
