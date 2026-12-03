@@ -98,38 +98,40 @@ export default async function CategoryPage({ params, searchParams }: Props) {
 
 
   // ---- Specification facets + availability counts (real data, this tree) ----
-  const facetRows = await query<any[]>(
-    `SELECT a.code as code, a.name as name, ps.attribute_value as value, COUNT(DISTINCT ps.product_id) as n
-     FROM product_specifications ps
-     JOIN attributes a ON a.id = ps.attribute_id
-     JOIN products p ON p.id = ps.product_id
-     WHERE p.status = 'published' AND p.category_id IN (
-       WITH RECURSIVE cat_tree AS (
-         SELECT id FROM categories WHERE id = ?
-         UNION ALL
-         SELECT c.id FROM categories c JOIN cat_tree ct ON c.parent_id = ct.id
+  const [facetRows, availabilityRows] = await Promise.all([
+    query<any[]>(
+      `SELECT a.code as code, a.name as name, ps.attribute_value as value, COUNT(DISTINCT ps.product_id) as n
+       FROM product_specifications ps
+       JOIN attributes a ON a.id = ps.attribute_id
+       JOIN products p ON p.id = ps.product_id
+       WHERE p.status = 'published' AND p.category_id IN (
+         WITH RECURSIVE cat_tree AS (
+           SELECT id FROM categories WHERE id = ?
+           UNION ALL
+           SELECT c.id FROM categories c JOIN cat_tree ct ON c.parent_id = ct.id
+         )
+         SELECT id FROM cat_tree
        )
-       SELECT id FROM cat_tree
-     )
-     GROUP BY a.code, a.name, ps.attribute_value`,
-    [treeRootId]
-  );
-  const availabilityRows = await query<any[]>(
-    `SELECT p.stock_status as stock_status,
-            (SELECT COALESCE(SUM(quantity - reserved_qty), 0) FROM inventory WHERE product_id = p.id) as stock,
-            COUNT(*) as n
-     FROM products p
-     WHERE p.status = 'published' AND p.category_id IN (
-       WITH RECURSIVE cat_tree AS (
-         SELECT id FROM categories WHERE id = ?
-         UNION ALL
-         SELECT c.id FROM categories c JOIN cat_tree ct ON c.parent_id = ct.id
+       GROUP BY a.code, a.name, ps.attribute_value`,
+      [treeRootId]
+    ),
+    query<any[]>(
+      `SELECT p.stock_status as stock_status,
+              (SELECT COALESCE(SUM(quantity - reserved_qty), 0) FROM inventory WHERE product_id = p.id) as stock,
+              COUNT(*) as n
+       FROM products p
+       WHERE p.status = 'published' AND p.category_id IN (
+         WITH RECURSIVE cat_tree AS (
+           SELECT id FROM categories WHERE id = ?
+           UNION ALL
+           SELECT c.id FROM categories c JOIN cat_tree ct ON c.parent_id = ct.id
+         )
+         SELECT id FROM cat_tree
        )
-       SELECT id FROM cat_tree
-     )
-     GROUP BY p.stock_status, stock`,
-    [treeRootId]
-  );
+       GROUP BY p.stock_status, stock`,
+      [treeRootId]
+    ),
+  ]);
   const availabilityCounts = { inStock: 0, preOrder: 0, upcoming: 0 };
   availabilityRows.forEach((r) => {
     const st = String(r.stock_status || '').toLowerCase();
@@ -459,7 +461,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   if (sortBy === 'price_desc') orderBy = 'p.selling_price DESC';
   if (sortBy === 'newest') orderBy = 'p.created_at DESC';
 
-  // 3. Fetch Products — one page at a time (48) so big categories open fast
+  // 3. Fetch the product page + sidebar data in one parallel round
   const countRows = await query<any[]>(
     `SELECT COUNT(*) as total
      FROM products p
@@ -471,61 +473,57 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const totalProducts = Number(countRows[0]?.total || 0);
   const totalPages = Math.max(1, Math.ceil(totalProducts / PAGE_SIZE));
   const currentPage = Math.min(pageParam, totalPages);
-  const products = await query<Product[]>(
-    `SELECT p.*,
-            b.name as brand_name, b.slug as brand_slug,
-            c.name as category_name, c.slug as category_slug,
-            (SELECT pi.image_url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.id ASC LIMIT 1) as primary_image,
-            (SELECT SUM(quantity - reserved_qty) FROM inventory WHERE product_id = p.id) as total_stock
-     FROM products p
-     JOIN brands b ON p.brand_id = b.id
-     JOIN categories c ON p.category_id = c.id
-     WHERE ${conditions.join(' AND ')}
-     GROUP BY p.id, b.id, c.id
-     ORDER BY ${orderBy}
-     LIMIT ? OFFSET ?`,
-    [...queryParams, PAGE_SIZE, (currentPage - 1) * PAGE_SIZE]
-  );
-
-  // 4. Fetch available Brands in this category tree
-  const availableBrands = await query<any[]>(
-    `SELECT b.id, b.name, b.slug, COUNT(DISTINCT p.id) as product_count
-     FROM products p
-     JOIN brands b ON p.brand_id = b.id
-     WHERE p.category_id IN (
-       WITH RECURSIVE cat_tree AS (
-         SELECT id FROM categories WHERE id = ?
-         UNION ALL
-         SELECT c.id FROM categories c JOIN cat_tree ct ON c.parent_id = ct.id
-       )
-       SELECT id FROM cat_tree
-     ) AND p.status = \'published\'
-     GROUP BY b.id, b.name, b.slug
-     ORDER BY b.name ASC`,
-    [treeRootId]
-  );
-
-  // 4b. Unfiltered price bounds for this category tree (for the price filter)
-  const priceBounds = await queryOne<any>(
-    `SELECT COUNT(*) as n, MIN(CASE WHEN p.discount_price > 0 AND p.discount_price < p.selling_price THEN p.discount_price ELSE p.selling_price END) as lo,
-            MAX(CASE WHEN p.discount_price > 0 AND p.discount_price < p.selling_price THEN p.discount_price ELSE p.selling_price END) as hi
-     FROM products p
-     WHERE p.status = 'published' AND p.selling_price > 0 AND p.category_id IN (
-       WITH RECURSIVE cat_tree AS (
-         SELECT id FROM categories WHERE id = ?
-         UNION ALL
-         SELECT c.id FROM categories c JOIN cat_tree ct ON c.parent_id = ct.id
-       )
-       SELECT id FROM cat_tree
-     )`,
-    [treeRootId]
-  );
-
-  // 5. Fetch Direct Subcategories
-  const subcategories = await query<Category[]>(
-    `SELECT id, name, slug FROM categories WHERE parent_id = ? AND is_active = 1 ORDER BY order_index ASC, name ASC`,
-    [category.id]
-  );
+  const [products, availableBrands, priceBounds, subcategories] = await Promise.all([
+    query<Product[]>(
+      `SELECT p.*,
+              b.name as brand_name, b.slug as brand_slug,
+              c.name as category_name, c.slug as category_slug,
+              (SELECT pi.image_url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.id ASC LIMIT 1) as primary_image,
+              (SELECT SUM(quantity - reserved_qty) FROM inventory WHERE product_id = p.id) as total_stock
+       FROM products p
+       JOIN brands b ON p.brand_id = b.id
+       JOIN categories c ON p.category_id = c.id
+       WHERE ${conditions.join(' AND ')}
+       GROUP BY p.id, b.id, c.id
+       ORDER BY ${orderBy}
+       LIMIT ? OFFSET ?`,
+      [...queryParams, PAGE_SIZE, (currentPage - 1) * PAGE_SIZE]
+    ),
+    query<any[]>(
+      `SELECT b.id, b.name, b.slug, COUNT(DISTINCT p.id) as product_count
+       FROM products p
+       JOIN brands b ON p.brand_id = b.id
+       WHERE p.category_id IN (
+         WITH RECURSIVE cat_tree AS (
+           SELECT id FROM categories WHERE id = ?
+           UNION ALL
+           SELECT c.id FROM categories c JOIN cat_tree ct ON c.parent_id = ct.id
+         )
+         SELECT id FROM cat_tree
+       ) AND p.status = \'published\'
+       GROUP BY b.id, b.name, b.slug
+       ORDER BY b.name ASC`,
+      [treeRootId]
+    ),
+    queryOne<any>(
+      `SELECT COUNT(*) as n, MIN(CASE WHEN p.discount_price > 0 AND p.discount_price < p.selling_price THEN p.discount_price ELSE p.selling_price END) as lo,
+              MAX(CASE WHEN p.discount_price > 0 AND p.discount_price < p.selling_price THEN p.discount_price ELSE p.selling_price END) as hi
+       FROM products p
+       WHERE p.status = 'published' AND p.selling_price > 0 AND p.category_id IN (
+         WITH RECURSIVE cat_tree AS (
+           SELECT id FROM categories WHERE id = ?
+           UNION ALL
+           SELECT c.id FROM categories c JOIN cat_tree ct ON c.parent_id = ct.id
+         )
+         SELECT id FROM cat_tree
+       )`,
+      [treeRootId]
+    ),
+    query<Category[]>(
+      `SELECT id, name, slug FROM categories WHERE parent_id = ? AND is_active = 1 ORDER BY order_index ASC, name ASC`,
+      [category.id]
+    ),
+  ]);
 
   // SEO content data — everything below is computed from this category's
   // real products and stored copy; nothing is invented.

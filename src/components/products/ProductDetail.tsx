@@ -102,11 +102,7 @@ export default async function ProductDetailPage({ params }: Props) {
   );
 
   // 1b. All product images (for gallery thumbnails)
-  const allImages = product ? await query<Array<{ image_url: string; alt_text?: string; is_primary: boolean }>>(
-    `SELECT image_url, alt_text, is_primary FROM product_images WHERE product_id = ? ORDER BY is_primary DESC, id ASC`,
-    [product.id]
-  ) : [];
-
+  
   if (!product) {
     // Deleted / archived products can leave a redirect behind so their old
     // URL sends visitors to a chosen page instead of a 404.
@@ -118,51 +114,48 @@ export default async function ProductDetailPage({ params }: Props) {
   }
 
   // 2. Fetch specifications dynamically
-  const specs = await query<ProductSpecification[]>(
-    `SELECT ps.id, ps.attribute_id, ps.attribute_value, ps.custom_label,
-            a.name as attribute_name, a.code as attribute_code,
-            ag.name as group_name
-     FROM product_specifications ps
-     JOIN attributes a ON ps.attribute_id = a.id
-     LEFT JOIN attribute_groups ag ON a.group_id = ag.id
-     WHERE ps.product_id = ?
-     ORDER BY ag.order_index ASC, ps.order_index ASC`,
+  const [allImages, specs, inventory, productOptions, reviewSummary, approvedReviews, rawRelated] = await Promise.all([
+    query<Array<{ image_url: string; alt_text?: string; is_primary: boolean }>>(
+    `SELECT image_url, alt_text, is_primary FROM product_images WHERE product_id = ? ORDER BY is_primary DESC, id ASC`,
     [product.id]
-  );
-
-  // 3. Fetch location-based inventory (Main Warehouse, Shop 1, Shop 2, RMA Center)
-  const inventory = await query<ProductInventory[]>(
-    `SELECT inv.branch_id, b.name as branch_name, b.code as branch_code,
-            inv.quantity, inv.reserved_qty, inv.rma_qty
-     FROM inventory inv
-     JOIN branches b ON inv.branch_id = b.id
-     WHERE inv.product_id = ?
-     ORDER BY b.type = 'shop' DESC, b.name ASC`,
-    [product.id]
-  );
-
-  // 3b. Fetch selectable product options (Color / Switch / Type ...) with price adjustments
-  const productOptions = await getProductOptions(product.id).catch(() => []);
-
-  // 3c. Real customer reviews (approved only) — drives the reviews section
-  // and, when at least one exists, the AggregateRating schema.
-  const reviewSummary = await getReviewSummary(product.id).catch(() => ({ count: 0, average: 0 }));
-  const approvedReviews = await getApprovedReviews(product.id).catch(() => []);
-
-  // 4. Fetch related products in the same category
-  const rawRelated = await query<Product[]>(
-    `SELECT p.*,
-            b.name as brand_name, b.slug as brand_slug,
-            c.name as category_name, c.slug as category_slug,
-            (SELECT image_url FROM product_images WHERE product_id = p.id AND is_primary = 1 LIMIT 1) as primary_image,
-            (SELECT SUM(quantity - reserved_qty) FROM inventory WHERE product_id = p.id) as total_stock
-     FROM products p
-     JOIN brands b ON p.brand_id = b.id
-     JOIN categories c ON p.category_id = c.id
-     WHERE p.category_id = ? AND p.id != ? AND p.status = 'published'
-     LIMIT 4`,
-    [product.category_id, product.id]
-  );
+  ),
+    query<ProductSpecification[]>(
+      `SELECT ps.id, ps.attribute_id, ps.attribute_value, ps.custom_label,
+              a.name as attribute_name, a.code as attribute_code,
+              ag.name as group_name
+       FROM product_specifications ps
+       JOIN attributes a ON ps.attribute_id = a.id
+       LEFT JOIN attribute_groups ag ON a.group_id = ag.id
+       WHERE ps.product_id = ?
+       ORDER BY ag.order_index ASC, ps.order_index ASC`,
+      [product.id]
+    ),
+    query<ProductInventory[]>(
+      `SELECT inv.branch_id, b.name as branch_name, b.code as branch_code,
+              inv.quantity, inv.reserved_qty, inv.rma_qty
+       FROM inventory inv
+       JOIN branches b ON inv.branch_id = b.id
+       WHERE inv.product_id = ?
+       ORDER BY b.type = 'shop' DESC, b.name ASC`,
+      [product.id]
+    ),
+    getProductOptions(product.id).catch(() => []),
+    getReviewSummary(product.id).catch(() => ({ count: 0, average: 0 })),
+    getApprovedReviews(product.id).catch(() => []),
+    query<Product[]>(
+      `SELECT p.*,
+              b.name as brand_name, b.slug as brand_slug,
+              c.name as category_name, c.slug as category_slug,
+              (SELECT image_url FROM product_images WHERE product_id = p.id AND is_primary = 1 LIMIT 1) as primary_image,
+              (SELECT SUM(quantity - reserved_qty) FROM inventory WHERE product_id = p.id) as total_stock
+       FROM products p
+       JOIN brands b ON p.brand_id = b.id
+       JOIN categories c ON p.category_id = c.id
+       WHERE p.category_id = ? AND p.id != ? AND p.status = 'published'
+       LIMIT 4`,
+      [product.category_id, product.id]
+    ),
+  ]);
 
   const relatedMap = new Map<number, Product>();
   rawRelated.forEach((item) => {

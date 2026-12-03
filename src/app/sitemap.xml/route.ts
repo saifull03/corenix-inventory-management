@@ -18,10 +18,12 @@ export async function GET() {
   ];
 
   try {
-    const products = await query<any[]>(`SELECT slug, updated_at FROM products WHERE status = 'published'`);
-    const categories = await query<any[]>(`SELECT slug, updated_at FROM categories WHERE is_active = 1`);
-    const brands = await query<any[]>(`SELECT slug, updated_at FROM brands WHERE is_active = 1`);
-    const seoPages = await query<any[]>(`SELECT slug, created_at FROM seo_landing_pages WHERE is_published = 1`);
+    const [products, categories, brands, seoPages] = await Promise.all([
+      query<any[]>(`SELECT slug, updated_at FROM products WHERE status = 'published'`),
+      query<any[]>(`SELECT slug, updated_at FROM categories WHERE is_active = 1`),
+      query<any[]>(`SELECT slug, updated_at FROM brands WHERE is_active = 1`),
+      query<any[]>(`SELECT slug, created_at FROM seo_landing_pages WHERE is_published = 1`),
+    ]);
 
     for (const c of categories || []) {
       urls.push(`<url><loc>${baseUrl}/${c.slug}</loc>${c.updated_at ? `<lastmod>${new Date(c.updated_at).toISOString()}</lastmod>` : ''}<priority>0.85</priority><changefreq>daily</changefreq></url>`);

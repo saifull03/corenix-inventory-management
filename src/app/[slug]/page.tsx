@@ -14,6 +14,11 @@ import { getRedirectTarget } from '@/lib/redirects';
 import ProductDetailPage, { productMetadata } from '@/components/products/ProductDetail';
 import CategoryDetailPage, { categoryMetadata } from '@/components/categories/CategoryDetail';
 
+// Product / category / landing / CMS pages are cached at the edge and
+// refreshed in the background every 2 minutes; filtered category views
+// (query strings) still render per-request.
+export const revalidate = 120;
+
 interface Props {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ [key: string]: string | undefined }>;

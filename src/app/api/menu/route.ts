@@ -9,6 +9,6 @@ export async function GET() {
   const tree = await getMenuTree();
   return NextResponse.json(
     { success: true, tree },
-    { headers: { 'Cache-Control': 'public, max-age=60, s-maxage=60' } }
+    { headers: { 'Cache-Control': 'public, max-age=300, s-maxage=300, stale-while-revalidate=600' } }
   );
 }
