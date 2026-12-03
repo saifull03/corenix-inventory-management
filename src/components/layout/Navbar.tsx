@@ -83,20 +83,21 @@ export default function Navbar() {
       return;
     }
 
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/search/suggestions?q=${encodeURIComponent(searchQuery)}`);
+        const res = await fetch(`/api/search/suggestions?q=${encodeURIComponent(searchQuery)}`, { signal: controller.signal });
         if (res.ok) {
           const data = await res.json();
           setSuggestions(data.suggestions || []);
           setShowSuggestions(true);
         }
       } catch (err) {
-        // Fallback
+        // Aborted (newer keystroke) or network error — ignore
       }
     }, 250);
 
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [searchQuery]);
 
   // Click outside to close autocomplete and tools dropdown

@@ -77,6 +77,8 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const minParam = Number(sParams.min) > 0 ? Number(sParams.min) : null;
   const maxParam = Number(sParams.max) > 0 ? Number(sParams.max) : null;
   const stockOnly = sParams.stock === '1';
+  const PAGE_SIZE = 48;
+  const pageParam = Math.max(1, Number(sParams.page) || 1);
   const hasActiveFilters = selectedBrands.length > 0 || minParam !== null || maxParam !== null || stockOnly;
 
   const buildHref = (overrides: Record<string, string | null>) => {
@@ -135,7 +137,18 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   if (sortBy === 'price_desc') orderBy = 'p.selling_price DESC';
   if (sortBy === 'newest') orderBy = 'p.created_at DESC';
 
-  // 3. Fetch Products (Deduplicated with subquery image)
+  // 3. Fetch Products — one page at a time (48) so big categories open fast
+  const countRows = await query<any[]>(
+    `SELECT COUNT(*) as total
+     FROM products p
+     JOIN brands b ON p.brand_id = b.id
+     JOIN categories c ON p.category_id = c.id
+     WHERE ${conditions.join(' AND ')}`,
+    queryParams
+  );
+  const totalProducts = Number(countRows[0]?.total || 0);
+  const totalPages = Math.max(1, Math.ceil(totalProducts / PAGE_SIZE));
+  const currentPage = Math.min(pageParam, totalPages);
   const products = await query<Product[]>(
     `SELECT p.*,
             b.name as brand_name, b.slug as brand_slug,
@@ -147,8 +160,9 @@ export default async function CategoryPage({ params, searchParams }: Props) {
      JOIN categories c ON p.category_id = c.id
      WHERE ${conditions.join(' AND ')}
      GROUP BY p.id, b.id, c.id
-     ORDER BY ${orderBy}`,
-    queryParams
+     ORDER BY ${orderBy}
+     LIMIT ? OFFSET ?`,
+    [...queryParams, PAGE_SIZE, (currentPage - 1) * PAGE_SIZE]
   );
 
   // 4. Fetch available Brands in this category tree
@@ -170,7 +184,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
 
   // 4b. Unfiltered price bounds for this category tree (for the price filter)
   const priceBounds = await queryOne<any>(
-    `SELECT MIN(CASE WHEN p.discount_price > 0 AND p.discount_price < p.selling_price THEN p.discount_price ELSE p.selling_price END) as lo,
+    `SELECT COUNT(*) as n, MIN(CASE WHEN p.discount_price > 0 AND p.discount_price < p.selling_price THEN p.discount_price ELSE p.selling_price END) as lo,
             MAX(CASE WHEN p.discount_price > 0 AND p.discount_price < p.selling_price THEN p.discount_price ELSE p.selling_price END) as hi
      FROM products p
      WHERE p.status = 'published' AND p.selling_price > 0 AND p.category_id IN (
@@ -384,7 +398,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
             {/* Top Toolbar: Result Count & Sort Options */}
             <div className="p-4 rounded-xl bg-white dark:bg-navy-900 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between flex-wrap gap-4 text-xs shadow-xs">
               <span className="text-slate-500 dark:text-slate-400">
-                Showing <strong className="text-slate-900 dark:text-white font-bold">{products.length}</strong> items in <span className="text-sky-600 dark:text-brand-400 font-semibold">{category.name}</span>
+                Showing <strong className="text-slate-900 dark:text-white font-bold">{totalProducts === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1}–{(currentPage - 1) * PAGE_SIZE + products.length}</strong> of <strong className="text-slate-900 dark:text-white font-bold">{totalProducts}</strong> items in <span className="text-sky-600 dark:text-brand-400 font-semibold">{category.name}</span>
               </span>
 
               <div className="flex items-center gap-2">
@@ -445,6 +459,23 @@ export default async function CategoryPage({ params, searchParams }: Props) {
               </div>
             )}
 
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <div className="flex items-center justify-center gap-1.5 flex-wrap pt-2">
+                {currentPage > 1 && (
+                  <Link href={buildHref({ page: currentPage - 1 === 1 ? null : String(currentPage - 1) })} className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">← Prev</Link>
+                )}
+                {Array.from({ length: totalPages }, (_, i) => i + 1).filter((n) => n === 1 || n === totalPages || Math.abs(n - currentPage) <= 2).reduce<Array<number | '…'>>((acc, n, i, arr) => { if (i > 0 && n - (arr[i - 1] as number) > 1) acc.push('…'); acc.push(n); return acc; }, []).map((n, i) => n === '…' ? (
+                  <span key={`gap-${i}`} className="px-2 text-slate-400 text-xs">…</span>
+                ) : (
+                  <Link key={n} href={buildHref({ page: n === 1 ? null : String(n) })} className={`px-3.5 py-2 rounded-lg text-xs font-semibold ${n === currentPage ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950' : 'bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>{n}</Link>
+                ))}
+                {currentPage < totalPages && (
+                  <Link href={buildHref({ page: String(currentPage + 1) })} className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Next →</Link>
+                )}
+              </div>
+            )}
+
           </div>
         </div>
         {/* ─── Category SEO content: real price range, stored guide copy, FAQs ─── */}
@@ -453,7 +484,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
             <h2 className="text-xl font-bold text-slate-900 dark:text-white">{category.name} Price in Bangladesh</h2>
             {pricedProducts.length > 0 && (
               <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                {siteName} currently lists {products.length} {category.name} product{products.length === 1 ? '' : 's'}
+                {siteName} currently lists {Number((priceBounds as any)?.n || totalProducts)} {category.name} product{Number((priceBounds as any)?.n || totalProducts) === 1 ? '' : 's'}
                 {availableBrands.length > 0 && <> from {availableBrands.map((b) => b.name).join(', ')}</>},
                 with prices from ৳{priceMin.toLocaleString()} to ৳{priceMax.toLocaleString()}. Every product carries its
                 official warranty as listed on the product page, and live stock is shown per branch before you order.

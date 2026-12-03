@@ -35,20 +35,21 @@ export async function searchProducts(options: SearchOptions): Promise<{
 
   const conditions: string[] = ["p.status = 'published'"];
   const params: any[] = [];
+  const orderParams: any[] = [];
 
   // Search query filter
   if (q && q.trim().length > 0) {
     const cleanQ = q.trim();
     const searchPattern = `%${cleanQ}%`;
     conditions.push(`(
-      p.name LIKE ? OR
-      p.sku LIKE ? OR
-      p.model LIKE ? OR
-      b.name LIKE ? OR
-      c.name LIKE ? OR
+      p.name ILIKE ? OR
+      p.sku ILIKE ? OR
+      p.model ILIKE ? OR
+      b.name ILIKE ? OR
+      c.name ILIKE ? OR
       EXISTS (
         SELECT 1 FROM product_specifications ps
-        WHERE ps.product_id = p.id AND ps.attribute_value LIKE ?
+        WHERE ps.product_id = p.id AND ps.attribute_value ILIKE ?
       )
     )`);
     params.push(searchPattern, searchPattern, searchPattern, searchPattern, searchPattern, searchPattern);
@@ -99,8 +100,8 @@ export async function searchProducts(options: SearchOptions): Promise<{
   } else if (sortBy === 'newest') {
     orderBy = 'p.created_at DESC';
   } else if (sortBy === 'relevance' && q) {
-    orderBy = `CASE WHEN p.name LIKE ? THEN 1 WHEN p.sku LIKE ? THEN 2 ELSE 3 END, p.is_featured DESC`;
-    params.unshift(`%${q.trim()}%`, `%${q.trim()}%`);
+    orderBy = `CASE WHEN p.name ILIKE ? THEN 1 WHEN p.sku ILIKE ? THEN 2 ELSE 3 END, p.is_featured DESC`;
+    orderParams.push(`%${q.trim()}%`, `%${q.trim()}%`);
   }
 
   // Main search query
@@ -122,7 +123,7 @@ export async function searchProducts(options: SearchOptions): Promise<{
     LIMIT ? OFFSET ?
   `;
 
-  const queryParams = [...params, limit, offset];
+  const queryParams = [...params, ...orderParams, limit, offset];
   const products = await query<Product[]>(sql, queryParams);
 
   // Total count
@@ -133,7 +134,7 @@ export async function searchProducts(options: SearchOptions): Promise<{
     JOIN categories c ON p.category_id = c.id
     WHERE ${whereClause}
   `;
-  const countRes = await query<{ total: number }[]>(countSql, params.slice(q && sortBy === 'relevance' ? 2 : 0));
+  const countRes = await query<{ total: number }[]>(countSql, params);
   const total = countRes[0]?.total || 0;
 
   // Facets
@@ -198,7 +199,7 @@ export async function getAutocompleteSuggestions(queryText: string): Promise<Arr
     `SELECT p.name, p.slug, p.sku, p.selling_price, p.discount_price, pi.image_url as primary_image
      FROM products p
      LEFT JOIN product_images pi ON p.id = pi.product_id AND pi.is_primary = 1
-     WHERE p.status = 'published' AND (p.name LIKE ? OR p.sku LIKE ? OR p.model LIKE ?)
+     WHERE p.status = 'published' AND (p.name ILIKE ? OR p.sku ILIKE ? OR p.model ILIKE ?)
      LIMIT 6`,
     [pattern, pattern, pattern]
   );
@@ -214,14 +215,14 @@ export async function getAutocompleteSuggestions(queryText: string): Promise<Arr
 
   // Categories
   const categories = await query<any[]>(
-    `SELECT name, slug FROM categories WHERE is_active = 1 AND name LIKE ? LIMIT 3`,
+    `SELECT name, slug FROM categories WHERE is_active = 1 AND name ILIKE ? LIMIT 3`,
     [pattern]
   );
   categories.forEach(c => results.push({ text: c.name, type: 'category', slug: `/category/${c.slug}` }));
 
   // Brands
   const brands = await query<any[]>(
-    `SELECT name, slug FROM brands WHERE is_active = 1 AND name LIKE ? LIMIT 3`,
+    `SELECT name, slug FROM brands WHERE is_active = 1 AND name ILIKE ? LIMIT 3`,
     [pattern]
   );
   brands.forEach(b => results.push({ text: b.name, type: 'brand', slug: `/brand/${b.slug}` }));
