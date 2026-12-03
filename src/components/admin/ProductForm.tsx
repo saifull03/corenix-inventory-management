@@ -547,6 +547,14 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
           >
             Next Tab
           </button>
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={isSubmitting || !!slugError || !!skuError}
+            className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-xs shadow-lg shadow-emerald-500/20 transition-all disabled:opacity-50"
+          >
+            {isSubmitting ? (isEdit ? 'Saving...' : 'Publishing...') : isEdit ? 'Save Changes' : 'Publish Product'}
+          </button>
         </div>
       </div>
 
