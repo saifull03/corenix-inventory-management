@@ -115,9 +115,9 @@ export default function CategoryNav() {
       onMouseLeave={handleMouseLeaveNav}
     >
       <div className="max-w-[1440px] mx-auto px-4">
-        <div className="flex items-center justify-between">
-          {/* Top-Level Categories Horizontal Strip */}
-          <ul className="flex items-center gap-1 xl:gap-2.5 overflow-visible py-1">
+        <div className="flex items-center">
+          {/* Top-Level Categories — wraps to a second line when they don't all fit */}
+          <ul className="flex flex-wrap items-center gap-1 xl:gap-2.5 overflow-visible py-1">
             {MEGA_CATEGORIES.map((cat, idx) => {
               const isActive = activeCategorySlug === cat.slug;
               const isRightSide = idx >= MEGA_CATEGORIES.length - 3;
