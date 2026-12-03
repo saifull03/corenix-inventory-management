@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
+import { revalidateStorefront } from '@/lib/revalidate-storefront';
 import { query, queryOne } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { createRedirect, isValidRedirectTarget, logDeletedProduct, removeRedirectForSlug } from '@/lib/redirects';
@@ -57,6 +58,7 @@ export async function POST(req: NextRequest) {
         newData: { count: restorableIds.length, ids: restorableIds },
       });
       revalidatePath('/', 'page');
+      revalidateStorefront(slugRows.map((r) => r.slug));
       return NextResponse.json({ success: true, action, processedIds: restorableIds, blocked: [] });
     }
 
@@ -83,7 +85,12 @@ export async function POST(req: NextRequest) {
         recordId: ids[0],
         newData: { count: ids.length, ids },
       });
+      const archiveSlugRows = await query<any[]>(
+        `SELECT slug FROM products WHERE id IN (${ids.map(() => '?').join(', ')})`,
+        ids
+      );
       revalidatePath('/', 'page');
+      revalidateStorefront(archiveSlugRows.map((r) => r.slug));
       return NextResponse.json({ success: true, action, processedIds: ids, blocked: [] });
     }
 
@@ -161,7 +168,12 @@ export async function POST(req: NextRequest) {
       recordId: deletedIds[0] ?? ids[0],
       newData: { deleted: deletedIds.length, blocked: blocked.length, ids: deletedIds },
     });
+    const deletedSlugRows = await query<any[]>(
+      `SELECT slug FROM products WHERE id IN (${ids.map(() => '?').join(', ')})`,
+      ids
+    );
     revalidatePath('/', 'page');
+    revalidateStorefront(deletedSlugRows.map((r) => r.slug));
     return NextResponse.json({ success: true, action, processedIds: deletedIds, blocked });
   } catch (error: any) {
     console.error('Bulk products error:', error);

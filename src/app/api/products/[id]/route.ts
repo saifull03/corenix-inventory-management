@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
+import { revalidateStorefront } from '@/lib/revalidate-storefront';
 import { query, queryOne } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { createRedirect, isValidRedirectTarget, removeRedirectForSlug, logDeletedProduct } from '@/lib/redirects';
@@ -90,6 +91,7 @@ export async function PUT(req: NextRequest, { params }: RouteContext) {
     if (isNaN(productId)) {
       return NextResponse.json({ error: 'Invalid product ID' }, { status: 400 });
     }
+    const existingProduct = await queryOne<any>(`SELECT slug FROM products WHERE id = ?`, [productId]);
 
     const body = await req.json();
     const {
@@ -428,6 +430,7 @@ export async function PUT(req: NextRequest, { params }: RouteContext) {
     }
 
     revalidatePath('/', 'page');
+    revalidateStorefront([existingProduct?.slug, slug]);
     return NextResponse.json({ success: true, message: 'Product updated successfully' });
   } catch (error: any) {
     console.error('Update product error:', error);
@@ -539,6 +542,7 @@ export async function DELETE(req: NextRequest, { params }: RouteContext) {
       });
 
       revalidatePath('/', 'page');
+      revalidateStorefront([current.slug]);
       return NextResponse.json({
         success: true,
         message: 'Product deleted permanently',
@@ -560,6 +564,7 @@ export async function DELETE(req: NextRequest, { params }: RouteContext) {
     }
 
     revalidatePath('/', 'page');
+    revalidateStorefront([current.slug]);
     return NextResponse.json({
       success: true,
       message: 'Product archived successfully',
@@ -616,6 +621,8 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
     });
 
     revalidatePath('/', 'page');
+    const patchedRow = await queryOne<any>(`SELECT slug FROM products WHERE id = ?`, [productId]);
+    revalidateStorefront([patchedRow?.slug]);
     return NextResponse.json({ success: true, message: 'Product updated successfully' });
   } catch (error: any) {
     console.error('Patch product error:', error);

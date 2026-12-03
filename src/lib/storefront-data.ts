@@ -73,7 +73,7 @@ export const getProductPageData = unstable_cache(
     return { product, allImages, specs, inventory, productOptions, reviewSummary, approvedReviews, rawRelated };
   },
   ['product-page-data-v1'],
-  { revalidate: 120 }
+  { revalidate: 120, tags: ['storefront-products'] }
 );
 
 export const getProductMeta = unstable_cache(
@@ -90,7 +90,7 @@ export const getProductMeta = unstable_cache(
     );
   },
   ['product-meta-v1'],
-  { revalidate: 120 }
+  { revalidate: 120, tags: ['storefront-products'] }
 );
 
 export const getCategoryFacets = unstable_cache(
@@ -113,7 +113,7 @@ export const getCategoryFacets = unstable_cache(
     );
   },
   ['category-facets-v1'],
-  { revalidate: 120 }
+  { revalidate: 120, tags: ['storefront-categories'] }
 );
 
 export const getCategoryAvailability = unstable_cache(
@@ -136,7 +136,7 @@ export const getCategoryAvailability = unstable_cache(
     );
   },
   ['category-availability-v1'],
-  { revalidate: 120 }
+  { revalidate: 120, tags: ['storefront-categories'] }
 );
 
 export const getCategorySidebar = unstable_cache(
@@ -180,5 +180,5 @@ export const getCategorySidebar = unstable_cache(
     return { availableBrands, priceBounds, subcategories };
   },
   ['category-sidebar-v1'],
-  { revalidate: 120 }
+  { revalidate: 120, tags: ['storefront-categories'] }
 );

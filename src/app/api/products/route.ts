@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
+import { revalidateStorefront } from '@/lib/revalidate-storefront';
 import { query, queryOne } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { removeRedirectForSlug } from '@/lib/redirects';
@@ -358,6 +359,7 @@ export async function POST(req: NextRequest) {
     await removeRedirectForSlug(finalSlug);
 
     revalidatePath('/', 'page');
+    revalidateStorefront([finalSlug]);
     return NextResponse.json({ success: true, productId, slug: finalSlug });
   } catch (error: any) {
     console.error('Create product error:', error);

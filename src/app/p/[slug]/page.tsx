@@ -9,6 +9,10 @@ import ProductDetailPage, { productMetadata } from '@/components/products/Produc
 // every deploy regenerates these pages.
 export const dynamic = 'force-static';
 
+// Safety net: regenerate at most once a minute even without an admin
+// save (admin saves purge the page instantly via revalidateStorefront).
+export const revalidate = 60;
+
 interface Props {
   params: Promise<{ slug: string }>;
 }
