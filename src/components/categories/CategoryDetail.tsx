@@ -95,6 +95,123 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     }
   }
 
+
+  // ---- Specification facets + availability counts (real data, this tree) ----
+  const facetRows = await query<any[]>(
+    `SELECT a.code as code, a.name as name, ps.value as value, COUNT(DISTINCT ps.product_id) as n
+     FROM product_specifications ps
+     JOIN attributes a ON a.id = ps.attribute_id
+     JOIN products p ON p.id = ps.product_id
+     WHERE p.status = 'published' AND p.category_id IN (
+       WITH RECURSIVE cat_tree AS (
+         SELECT id FROM categories WHERE id = ?
+         UNION ALL
+         SELECT c.id FROM categories c JOIN cat_tree ct ON c.parent_id = ct.id
+       )
+       SELECT id FROM cat_tree
+     )
+     GROUP BY a.code, a.name, ps.value`,
+    [treeRootId]
+  );
+  const availabilityRows = await query<any[]>(
+    `SELECT p.stock_status as stock_status,
+            (SELECT COALESCE(SUM(quantity - reserved_qty), 0) FROM inventory WHERE product_id = p.id) as stock,
+            COUNT(*) as n
+     FROM products p
+     WHERE p.status = 'published' AND p.category_id IN (
+       WITH RECURSIVE cat_tree AS (
+         SELECT id FROM categories WHERE id = ?
+         UNION ALL
+         SELECT c.id FROM categories c JOIN cat_tree ct ON c.parent_id = ct.id
+       )
+       SELECT id FROM cat_tree
+     )
+     GROUP BY p.stock_status, stock`,
+    [treeRootId]
+  );
+  const availabilityCounts = { inStock: 0, preOrder: 0, upcoming: 0 };
+  availabilityRows.forEach((r) => {
+    const st = String(r.stock_status || '').toLowerCase();
+    if (Number(r.stock) > 0) availabilityCounts.inStock += Number(r.n);
+    if (st.includes('pre') || st.includes('book')) availabilityCounts.preOrder += Number(r.n);
+    if (st.includes('upcoming') || st.includes('coming')) availabilityCounts.upcoming += Number(r.n);
+  });
+
+  type FacetOption = { key: string; label: string; count: number };
+  type FacetGroup = { key: string; label: string; codes: string[]; kind: 'exact' | 'numexact' | 'bucket'; options: FacetOption[] };
+  const firstNum = (v: string): number | null => {
+    const m = String(v).match(/([0-9]+(?:\.[0-9]+)?)/);
+    return m ? parseFloat(m[1]) : null;
+  };
+  const CONCEPTS: Array<{ key: string; label: string; codes: string[]; kind: 'exact' | 'numexact' | 'bucket'; buckets?: Array<{ key: string; label: string; lo: number; hi: number }> }> = [
+    { key: 'socket', label: 'Socket', codes: ['cpu_socket', 'socket', 'sockets', 'supported-socket'], kind: 'exact' },
+    { key: 'cores', label: 'Number Of Core', codes: ['cores', 'cpu_cores'], kind: 'numexact' },
+    { key: 'threads', label: 'Number Of Thread', codes: ['threads', 'cpu_threads'], kind: 'numexact' },
+    { key: 'clock', label: 'Clock Speed', codes: ['maximum-turbo-frequency', 'boost_clock', 'cpu_boost_clock'], kind: 'bucket',
+      buckets: [
+        { key: '0-3.45', label: 'Up to 3.4GHz', lo: 0, hi: 3.45 },
+        { key: '3.45-4.45', label: '3.5GHz to 4.4GHz', lo: 3.45, hi: 4.45 },
+        { key: '4.45-5.45', label: '4.5GHz to 5.4GHz', lo: 4.45, hi: 5.45 },
+        { key: '5.45-999', label: 'Above 5.4GHz', lo: 5.45, hi: 999 },
+      ] },
+    { key: 'cache', label: 'Cache', codes: ['cache', 'l3_cache', 'cpu_cache'], kind: 'bucket',
+      buckets: [
+        { key: '0-8.5', label: 'Up to 8MB', lo: 0, hi: 8.5 },
+        { key: '8.5-16.5', label: '8MB to 16MB', lo: 8.5, hi: 16.5 },
+        { key: '16.5-32.5', label: '16MB to 32MB', lo: 16.5, hi: 32.5 },
+        { key: '32.5-99999', label: 'Above 32MB', lo: 32.5, hi: 99999 },
+      ] },
+  ];
+  const FACET_DENY = new Set(['default-tdp', 'tdp', 'type', 'processor-graphics', 'igpu', 'architecture', 'launch_date',
+    'memory_types', 'memory_channels', 'memory_type', 'max-number-of-channels', 'maximum-speed',
+    'base-frequency', 'base_clock', 'cpu_base_clock', 'warranty', 'brand', 'model']);
+  const byCode = new Map<string, Array<{ value: string; n: number }>>();
+  const nameByCode = new Map<string, string>();
+  facetRows.forEach((r) => {
+    const arr = byCode.get(r.code) || [];
+    arr.push({ value: String(r.value), n: Number(r.n) });
+    byCode.set(r.code, arr);
+    nameByCode.set(r.code, String(r.name));
+  });
+  const usedCodes = new Set<string>();
+  const facetGroups: FacetGroup[] = [];
+  for (const c of CONCEPTS) {
+    const rows = c.codes.flatMap((code) => { usedCodes.add(code); return byCode.get(code) || []; });
+    if (!rows.length) continue;
+    let options: FacetOption[] = [];
+    if (c.kind === 'exact') {
+      const agg = new Map<string, number>();
+      rows.forEach((r) => agg.set(r.value, (agg.get(r.value) || 0) + r.n));
+      options = [...agg.entries()].map(([value, count]) => ({ key: value, label: value, count }))
+        .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+    } else if (c.kind === 'numexact') {
+      const agg = new Map<number, number>();
+      rows.forEach((r) => { const n = firstNum(r.value); if (n !== null) agg.set(n, (agg.get(n) || 0) + r.n); });
+      options = [...agg.entries()].sort((a, b) => a[0] - b[0]).map(([n, count]) => ({ key: String(n), label: String(n), count }));
+    } else {
+      options = (c.buckets || []).map((b) => ({
+        key: b.key, label: b.label,
+        count: rows.reduce((sum, r) => { const n = firstNum(r.value); return sum + (n !== null && n >= b.lo && n < b.hi ? r.n : 0); }, 0),
+      })).filter((o) => o.count > 0);
+    }
+    if (options.length >= 2) facetGroups.push({ key: c.key, label: c.label, codes: c.codes, kind: c.kind, options });
+  }
+  const genericCandidates = [...byCode.entries()]
+    .filter(([code]) => !usedCodes.has(code) && !FACET_DENY.has(code))
+    .map(([code, rows]) => ({ code, rows, distinct: new Set(rows.map((r) => r.value)).size, products: rows.reduce((sum, r) => sum + r.n, 0) }))
+    .filter((g) => g.distinct >= 2 && g.distinct <= 12 && g.products >= 8)
+    .sort((a, b) => b.products - a.products)
+    .slice(0, 3);
+  for (const g of genericCandidates) {
+    const agg = new Map<string, number>();
+    g.rows.forEach((r) => agg.set(r.value, (agg.get(r.value) || 0) + r.n));
+    const options = [...agg.entries()].map(([value, count]) => ({ key: value, label: value, count }))
+      .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+    if (options.length >= 2) {
+      facetGroups.push({ key: g.code, label: nameByCode.get(g.code) || g.code, codes: [g.code], kind: 'exact', options });
+    }
+  }
+
   // 2. Build Filters
   const brandFilter = forcedBrandSlug ?? (sParams.brand || '');
   const selectedBrands = brandFilter.split(',').map((x: string) => x.trim()).filter(Boolean);
@@ -102,9 +219,21 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const minParam = Number(sParams.min) > 0 ? Number(sParams.min) : null;
   const maxParam = Number(sParams.max) > 0 ? Number(sParams.max) : null;
   const stockOnly = sParams.stock === '1';
+  const availabilitySel = (sParams.availability || (stockOnly ? 'in-stock' : ''))
+    .split(',').map((x: string) => x.trim())
+    .filter((x: string) => ['in-stock', 'pre-order', 'upcoming'].includes(x));
+  const facetSelections = new Map<string, string[]>();
+  facetGroups.forEach((g) => {
+    const raw = sParams[g.key];
+    if (raw) {
+      const valid = new Set(g.options.map((o) => o.key));
+      const sel = raw.split(',').map((x: string) => x.trim()).filter((x: string) => valid.has(x));
+      if (sel.length) facetSelections.set(g.key, sel);
+    }
+  });
   const PAGE_SIZE = 48;
   const pageParam = Math.max(1, Number(sParams.page) || 1);
-  const hasActiveFilters = selectedBrands.length > 0 || minParam !== null || maxParam !== null || stockOnly;
+  const hasActiveFilters = selectedBrands.length > 0 || minParam !== null || maxParam !== null || stockOnly || availabilitySel.length > 0 || facetSelections.size > 0;
 
   const buildHref = (overrides: Record<string, string | null>) => {
     const params = new URLSearchParams();
@@ -113,12 +242,24 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       sort: sortBy !== 'featured' ? sortBy : undefined,
       min: minParam !== null ? String(minParam) : undefined,
       max: maxParam !== null ? String(maxParam) : undefined,
-      stock: stockOnly ? '1' : undefined,
+      availability: availabilitySel.length ? availabilitySel.join(',') : undefined,
+      ...Object.fromEntries(facetGroups.map((g) => [g.key, facetSelections.get(g.key)?.join(',')])),
       ...overrides,
     };
     Object.entries(merged).forEach(([k, v]) => { if (v) params.set(k, v); });
     const qs = params.toString();
     return `/${slug}${qs ? `?${qs}` : ''}`;
+  };
+  const toggleAvailabilityHref = (key: string) => {
+    const next = availabilitySel.includes(key)
+      ? availabilitySel.filter((x) => x !== key)
+      : [...availabilitySel, key];
+    return buildHref({ availability: next.length ? next.join(',') : null });
+  };
+  const toggleFacetHref = (groupKey: string, optionKey: string) => {
+    const cur = facetSelections.get(groupKey) || [];
+    const next = cur.includes(optionKey) ? cur.filter((x) => x !== optionKey) : [...cur, optionKey];
+    return buildHref({ [groupKey]: next.length ? next.join(',') : null });
   };
   const toggleBrandHref = (bSlug: string) => {
     const next = selectedBrands.includes(bSlug)
@@ -153,9 +294,30 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     conditions.push(`${effectivePriceSql} <= ?`);
     queryParams.push(maxParam);
   }
-  if (stockOnly) {
-    conditions.push('(SELECT COALESCE(SUM(quantity - reserved_qty), 0) FROM inventory WHERE product_id = p.id) > 0');
+  if (availabilitySel.length > 0) {
+    const parts: string[] = [];
+    if (availabilitySel.includes('in-stock')) parts.push('(SELECT COALESCE(SUM(quantity - reserved_qty), 0) FROM inventory WHERE product_id = p.id) > 0');
+    if (availabilitySel.includes('pre-order')) parts.push("(p.stock_status ILIKE '%pre%' OR p.stock_status ILIKE '%book%')");
+    if (availabilitySel.includes('upcoming')) parts.push("(p.stock_status ILIKE '%upcoming%' OR p.stock_status ILIKE '%coming%')");
+    if (parts.length) conditions.push(`(${parts.join(' OR ')})`);
   }
+  facetSelections.forEach((selected, key) => {
+    const g = facetGroups.find((x) => x.key === key);
+    if (!g) return;
+    const codeList = g.codes.map(() => '?').join(',');
+    if (g.kind === 'exact') {
+      conditions.push(`EXISTS (SELECT 1 FROM product_specifications ps JOIN attributes a ON a.id = ps.attribute_id WHERE ps.product_id = p.id AND a.code IN (${codeList}) AND ps.value IN (${selected.map(() => '?').join(',')}))`);
+      queryParams.push(...g.codes, ...selected);
+    } else if (g.kind === 'numexact') {
+      conditions.push(`EXISTS (SELECT 1 FROM product_specifications ps JOIN attributes a ON a.id = ps.attribute_id WHERE ps.product_id = p.id AND a.code IN (${codeList}) AND CAST(substring(ps.value from '([0-9]+)') AS INTEGER) IN (${selected.map(() => '?').join(',')}))`);
+      queryParams.push(...g.codes, ...selected.map((x) => Number(x)));
+    } else {
+      const ranges = selected.map((k) => { const [lo, hi] = k.split('-').map(Number); return { lo, hi }; });
+      const ors = ranges.map(() => `(CAST(substring(ps.value from '([0-9]+(\\.[0-9]+)?)') AS FLOAT) >= ? AND CAST(substring(ps.value from '([0-9]+(\\.[0-9]+)?)') AS FLOAT) < ?)`).join(' OR ');
+      conditions.push(`EXISTS (SELECT 1 FROM product_specifications ps JOIN attributes a ON a.id = ps.attribute_id WHERE ps.product_id = p.id AND a.code IN (${codeList}) AND (${ors}))`);
+      queryParams.push(...g.codes, ...ranges.flatMap((r) => [r.lo, r.hi]));
+    }
+  });
 
   let orderBy = 'p.is_featured DESC, p.created_at DESC';
   if (sortBy === 'price_asc') orderBy = 'p.selling_price ASC';
@@ -398,7 +560,11 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                   <form method="get" action={`/${category.slug}`} className="space-y-2">
                     {brandFilter && !forcedBrandSlug && <input type="hidden" name="brand" value={brandFilter} />}
                     {sortBy !== 'featured' && <input type="hidden" name="sort" value={sortBy} />}
-                    {stockOnly && <input type="hidden" name="stock" value="1" />}
+                    {availabilitySel.length > 0 && <input type="hidden" name="availability" value={availabilitySel.join(',')} />}
+                    {facetGroups.map((g) => {
+                      const sel = facetSelections.get(g.key);
+                      return sel ? <input key={g.key} type="hidden" name={g.key} value={sel.join(',')} /> : null;
+                    })}
                     <div className="flex items-center gap-2">
                       <input type="number" name="min" min={0} defaultValue={minParam ?? ''} placeholder={String(Math.floor(priceMin))}
                         className="w-full min-w-0 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-sky-500" />
@@ -414,23 +580,65 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                 </div>
               )}
 
-              {/* Availability Filter — real toggle */}
-              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              {/* Availability Filter */}
+              <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-brand-400">
-                  Stock Status
+                  Availability
                 </h4>
-                <Link
-                  href={buildHref({ stock: stockOnly ? null : '1' })}
-                  className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-colors ${
-                    stockOnly
-                      ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950 font-bold shadow-xs'
-                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:text-slate-300'
-                  }`}
-                >
-                  <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center text-[9px] shrink-0 ${stockOnly ? 'bg-white text-sky-700 border-white dark:text-navy-900 font-black' : 'border-slate-400 dark:border-slate-500'}`}>{stockOnly ? '✓' : ''}</span>
-                  <span>In Stock only</span>
-                </Link>
+                <div className="space-y-1.5">
+                  {[
+                    { key: 'in-stock', label: 'In Stock', count: availabilityCounts.inStock },
+                    { key: 'pre-order', label: 'Pre Order', count: availabilityCounts.preOrder },
+                    { key: 'upcoming', label: 'Up Coming', count: availabilityCounts.upcoming },
+                  ].filter((o) => o.count > 0 || availabilitySel.includes(o.key)).map((o) => {
+                    const active = availabilitySel.includes(o.key);
+                    return (
+                      <Link
+                        key={o.key}
+                        href={toggleAvailabilityHref(o.key)}
+                        className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-colors ${
+                          active
+                            ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950 font-bold shadow-xs'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:text-slate-300'
+                        }`}
+                      >
+                        <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center text-[9px] shrink-0 ${active ? 'bg-white text-sky-700 border-white dark:text-navy-900 font-black' : 'border-slate-400 dark:border-slate-500'}`}>{active ? '✓' : ''}</span>
+                        <span className="flex-1">{o.label}</span>
+                        <span className={`text-[10px] ${active ? 'opacity-80' : 'text-slate-400'}`}>{o.count}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
               </div>
+
+              {/* Specification Filters — built from this category's real product specs */}
+              {facetGroups.map((g) => (
+                <div key={g.key} className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-brand-400">
+                    {g.label}
+                  </h4>
+                  <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                    {g.options.map((o) => {
+                      const active = (facetSelections.get(g.key) || []).includes(o.key);
+                      return (
+                        <Link
+                          key={o.key}
+                          href={toggleFacetHref(g.key, o.key)}
+                          className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-colors ${
+                            active
+                              ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950 font-bold shadow-xs'
+                              : 'bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:text-slate-300'
+                          }`}
+                        >
+                          <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center text-[9px] shrink-0 ${active ? 'bg-white text-sky-700 border-white dark:text-navy-900 font-black' : 'border-slate-400 dark:border-slate-500'}`}>{active ? '✓' : ''}</span>
+                          <span className="flex-1">{o.label}</span>
+                          <span className={`text-[10px] ${active ? 'opacity-80' : 'text-slate-400'}`}>{o.count}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           </aside>
 
