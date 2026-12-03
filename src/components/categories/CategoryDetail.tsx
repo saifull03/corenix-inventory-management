@@ -621,27 +621,6 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                 )}
               </div>
 
-              {/* Subcategories Filter in Sidebar */}
-              {subcategories.length > 0 && (
-                <div className="space-y-3">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-brand-400">
-                    Subcategory
-                  </h4>
-                  <div className="space-y-1.5">
-                    {subcategories.map((sub) => (
-                      <Link
-                        key={sub.id}
-                        href={`/${sub.slug}`}
-                        className="flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:text-slate-300"
-                      >
-                        <span>{sub.name}</span>
-                        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               {/* Brand page notice — this page IS one brand inside the parent category */}
               {forcedBrandSlug && parentCategory && (
                 <div className="space-y-3">
