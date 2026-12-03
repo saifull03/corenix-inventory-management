@@ -91,6 +91,22 @@ export default async function DynamicSlugPage({ params, searchParams }: Props) {
     [slug]
   );
   if (category) {
+    // Clean-URL rule: a lone ?brand=<one> (nothing else in the query) goes to
+    // the brand's own clean page (/<brand>-<category>) when one exists.
+    const sp = (await searchParams) || {};
+    const activeKeys = Object.keys(sp).filter((k) => sp[k] !== undefined && sp[k] !== '');
+    if (activeKeys.length === 1 && activeKeys[0] === 'brand' && sp.brand && !sp.brand.includes(',')) {
+      const brandRow = await queryOne<any>(`SELECT name FROM brands WHERE slug = ?`, [sp.brand]);
+      if (brandRow) {
+        const child = await queryOne<any>(
+          `SELECT slug FROM categories WHERE parent_id = ? AND LOWER(name) = LOWER(?) AND is_active = 1`,
+          [category.id, brandRow.name]
+        );
+        if (child) {
+          permanentRedirect(`/${child.slug}`);
+        }
+      }
+    }
     return <CategoryDetailPage params={params} searchParams={searchParams} />;
   }
 

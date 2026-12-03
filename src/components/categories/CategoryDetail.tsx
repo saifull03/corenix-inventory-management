@@ -1,5 +1,5 @@
 import React from 'react';
-import { notFound, permanentRedirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
@@ -222,26 +222,6 @@ export default async function CategoryPage({ params, searchParams }: Props) {
      )`,
     [treeRootId]
   );
-
-  // Clean-URL rule: a lone ?brand=<one> (no other filter active) goes to the
-  // brand's own clean page (/<brand>-<category>) when one exists.
-  if (
-    !forcedBrandSlug &&
-    selectedBrands.length === 1 &&
-    minParam === null && maxParam === null && !stockOnly &&
-    sortBy === 'featured' && pageParam === 1
-  ) {
-    const brandRow = availableBrands.find((b) => b.slug === selectedBrands[0]);
-    if (brandRow) {
-      const child = await queryOne<any>(
-        `SELECT slug FROM categories WHERE parent_id = ? AND LOWER(name) = LOWER(?) AND is_active = 1`,
-        [category.id, brandRow.name]
-      );
-      if (child) {
-        permanentRedirect(`/${child.slug}`);
-      }
-    }
-  }
 
   // 5. Fetch Direct Subcategories
   const subcategories = await query<Category[]>(
