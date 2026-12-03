@@ -189,8 +189,8 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       ] },
     { key: 'speed', label: 'Bus Speed', codes: ['tested_speed', 'frequency'], kind: 'numexact', scopes: ['ram', 'ecc-memory'] },
     // SSD
-    { key: 'capacity', label: 'Capacity', codes: ['capacity', 'capacity-gb'], kind: 'numexact', scopes: ['ssd', 'hard-disk'] },
-    { key: 'interface', label: 'Interface', codes: ['interface', 'interface-type'], kind: 'contains', scopes: ['ssd', 'hard-disk'],
+    { key: 'capacity', label: 'Capacity', codes: ['capacity', 'capacity-gb'], kind: 'numexact', scopes: ['ssd', 'hard-disk', 'server-hdd'] },
+    { key: 'interface', label: 'Interface', codes: ['interface', 'interface-type'], kind: 'contains', scopes: ['ssd', 'hard-disk', 'server-hdd'],
       containsOptions: [
         { key: 'nvme', label: 'NVMe', patterns: ['NVMe'] },
         { key: 'sata', label: 'SATA', patterns: ['SATA'] },
@@ -202,7 +202,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         { key: 'm2-2242', label: 'M.2 2242', patterns: ['2242'] },
         { key: '2.5-inch', label: '2.5 Inch', patterns: ['2.5'] },
       ] },
-    { key: 'rpm', label: 'RPM', codes: ['rpm-class', 'rpm'], kind: 'numexact', scopes: ['hard-disk'] },
+    { key: 'rpm', label: 'RPM', codes: ['rpm-class', 'rpm'], kind: 'numexact', scopes: ['hard-disk', 'server-hdd'] },
     // Graphics Card
     { key: 'memory_size', label: 'Memory Size', codes: ['size'], kind: 'numexact', scopes: ['graphics-card'] },
     { key: 'gpu_mem_type', label: 'Memory Type', codes: ['type'], kind: 'exact', scopes: ['graphics-card'] },
