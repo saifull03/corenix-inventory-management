@@ -34,6 +34,8 @@ import { adminAlert } from '@/lib/admin-events';
 import ProductOptionsManager, { ProductOptionsPayloadGroup } from '@/components/admin/ProductOptionsManager';
 
 
+import RichTextEditor from './RichTextEditor';
+
 const TABS = [
   { id: 1, name: '1. Basic Info' },
   { id: 2, name: '2. Category' },
@@ -157,7 +159,7 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
   const [urlInput, setUrlInput] = useState('');
   const primaryFileRef = useRef<HTMLInputElement>(null);
   const galleryFileRef = useRef<HTMLInputElement>(null);
-  const descRef = useRef<HTMLTextAreaElement>(null);
+  const [descVersion, setDescVersion] = useState(0);
 
   // Upload a file and return its public URL
   const uploadFile = async (file: File): Promise<string | null> => {
@@ -1641,20 +1643,6 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
         {activeTab === 10 && (() => {
           const descText = String(formData.overview || '');
           const descWords = descText.replace(/<[^>]+>/g, ' ').trim().split(/\s+/).filter(Boolean).length;
-          const wrapSelection = (before: string, after: string) => {
-            const ta = descRef.current;
-            if (!ta) return;
-            const start = ta.selectionStart ?? descText.length;
-            const end = ta.selectionEnd ?? descText.length;
-            const selected = descText.slice(start, end) || 'text';
-            const next = descText.slice(0, start) + before + selected + after + descText.slice(end);
-            handleChange('overview', next);
-            requestAnimationFrame(() => { ta.focus(); ta.setSelectionRange(start + before.length, start + before.length + selected.length); });
-          };
-          const insertBlock = (block: string) => {
-            handleChange('overview', (descText ? descText.replace(/\s+$/, '') + '\n' : '') + block);
-            requestAnimationFrame(() => descRef.current?.focus());
-          };
           const generateDescription = () => {
             const name = String(formData.name || 'This product');
             const brandName = (brands || []).find((b: any) => String(b.id) === String(formData.brand_id))?.name || '';
@@ -1671,6 +1659,7 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
             if (specPairs.length) out += `\n<h3>Highlights</h3>\n<ul>\n${specPairs.map(([k, v]) => `<li><strong>${k}:</strong> ${v}</li>`).join('\n')}\n</ul>`;
             if (price > 0) out += `\n<p>Buy the ${name} at the best price in Bangladesh — ৳${price.toLocaleString('en-IN')} at Bytex. Order online for home delivery anywhere in BD, or visit our Dhaka Multiplan or Chattogram branch to buy in person.</p>`;
             handleChange('overview', out);
+            setDescVersion((v) => v + 1);
           };
           return (
           <div className="space-y-4 text-xs">
@@ -1678,7 +1667,7 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
               10. Product Description
             </h3>
             <p className="-mt-2 text-slate-400">
-              This is the main description customers read on the product page (under “Product Description”) and the text Google uses for ranking. Write it here for every product — plain text works, and basic HTML (&lt;p&gt;, &lt;h3&gt;, &lt;ul&gt;, &lt;strong&gt;) is supported.
+              This is the main description customers read on the product page (under “Product Description”) and the text Google uses for ranking. Write it here for every product with the visual editor below, just like your other shop's description box.
             </p>
 
             <div>
@@ -1689,30 +1678,14 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
                 </span>
               </div>
               <div className="flex flex-wrap gap-1.5 mb-2">
-                <button type="button" onClick={() => wrapSelection('<strong>', '</strong>')} className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 font-bold text-slate-200">B Bold</button>
-                <button type="button" onClick={() => insertBlock('<h3>Heading</h3>')} className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 font-semibold text-slate-200">H3 Heading</button>
-                <button type="button" onClick={() => insertBlock('<p>New paragraph…</p>')} className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 font-semibold text-slate-200">¶ Paragraph</button>
-                <button type="button" onClick={() => insertBlock('<ul>\n<li>Point one</li>\n<li>Point two</li>\n</ul>')} className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 font-semibold text-slate-200">• Bullet List</button>
-                <button type="button" onClick={generateDescription} className="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 font-bold text-white ml-auto">✦ Generate from Product Info</button>
+                <button type="button" onClick={generateDescription} className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 font-bold text-white ml-auto">✦ Generate from Product Info</button>
               </div>
-              <textarea
-                ref={descRef}
-                rows={14}
-                value={formData.overview}
-                onChange={(e) => handleChange('overview', e.target.value)}
-                placeholder={"Write the full product description here…\n\nExample:\nThe <strong>Product Name</strong> is…\n<h3>Key Features</h3>\n<ul><li>…</li></ul>"}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white placeholder:text-slate-600 focus:outline-none focus:border-brand-500 text-xs leading-relaxed"
+              <RichTextEditor
+                value={descText}
+                externalVersion={descVersion}
+                onChange={(html) => handleChange('overview', html)}
               />
-              {descText.trim() && (
-                <div className="mt-3 rounded-xl border border-slate-700 bg-slate-900 p-4">
-                  <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-bold mb-2">Live Preview — as customers will see it</span>
-                  {/<[a-z][\s\S]*>/i.test(descText) ? (
-                    <div className="text-slate-300 leading-relaxed [&_h3]:text-white [&_h3]:font-semibold [&_h3]:mt-3 [&_h3]:mb-1.5 [&_p]:mb-2.5 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:mb-1" dangerouslySetInnerHTML={{ __html: descText }} />
-                  ) : (
-                    <div className="text-slate-300 leading-relaxed whitespace-pre-line">{descText}</div>
-                  )}
-                </div>
-              )}
+              <p className="mt-1.5 text-slate-500">Write visually with the toolbar — bold, headings, lists, links, text color — or switch to {'</>'} Code view to edit the HTML directly. What you see here is exactly how it appears on the product page.</p>
             </div>
 
             <div>
