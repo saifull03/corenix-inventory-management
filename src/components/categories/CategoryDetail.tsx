@@ -10,6 +10,7 @@ import { Filter, SlidersHorizontal, ArrowUpDown, ChevronRight, HelpCircle } from
 import type { Metadata } from 'next';
 import { SITE_URL, absoluteUrl, DEFAULT_OG_IMAGE } from '@/lib/site';
 import { getSiteName } from '@/lib/site-settings';
+import PriceFilterForm from '@/components/categories/PriceFilterForm';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -480,7 +481,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                   <Filter className="w-4 h-4 text-sky-600 dark:text-brand-400" /> Filter Hardware
                 </span>
                 {hasActiveFilters && (
-                  <Link href={`/${category.slug}`} className="text-[11px] text-rose-500 hover:underline font-semibold">
+                  <Link href={`/${category.slug}`} scroll={false} className="text-[11px] text-rose-500 hover:underline font-semibold">
                     Clear Filters
                   </Link>
                 )}
@@ -535,7 +536,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                       return (
                         <Link
                           key={b.id}
-                          href={toggleBrandHref(b.slug)}
+                          href={toggleBrandHref(b.slug)} scroll={false}
                           className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-colors ${
                             active
                               ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950 font-bold shadow-xs'
@@ -558,26 +559,23 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                   <h4 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-brand-400">
                     Price Range
                   </h4>
-                  <form method="get" action={`/${category.slug}`} className="space-y-2">
-                    {brandFilter && !forcedBrandSlug && <input type="hidden" name="brand" value={brandFilter} />}
-                    {sortBy !== 'featured' && <input type="hidden" name="sort" value={sortBy} />}
-                    {availabilitySel.length > 0 && <input type="hidden" name="availability" value={availabilitySel.join(',')} />}
-                    {facetGroups.map((g) => {
-                      const sel = facetSelections.get(g.key);
-                      return sel ? <input key={g.key} type="hidden" name={g.key} value={sel.join(',')} /> : null;
-                    })}
-                    <div className="flex items-center gap-2">
-                      <input type="number" name="min" min={0} defaultValue={minParam ?? ''} placeholder={String(Math.floor(priceMin))}
-                        className="w-full min-w-0 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-sky-500" />
-                      <span className="text-slate-400 text-xs">—</span>
-                      <input type="number" name="max" min={0} defaultValue={maxParam ?? ''} placeholder={String(Math.ceil(priceMax))}
-                        className="w-full min-w-0 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-sky-500" />
-                    </div>
-                    <button type="submit" className="w-full py-2 rounded-lg bg-sky-600 hover:bg-sky-500 dark:bg-brand-500 dark:hover:bg-brand-400 text-white dark:text-navy-950 text-xs font-bold transition-colors">
-                      Apply Price Filter
-                    </button>
-                    <p className="text-[10px] text-slate-400">Range in this category: ৳{Math.floor(priceMin).toLocaleString()} – ৳{Math.ceil(priceMax).toLocaleString()}</p>
-                  </form>
+                  <PriceFilterForm
+                    slug={category.slug}
+                    hiddenFields={[
+                      ...(brandFilter && !forcedBrandSlug ? [{ name: 'brand', value: brandFilter }] : []),
+                      ...(sortBy !== 'featured' ? [{ name: 'sort', value: sortBy }] : []),
+                      ...(availabilitySel.length ? [{ name: 'availability', value: availabilitySel.join(',') }] : []),
+                      ...facetGroups.flatMap((g) => {
+                        const sel = facetSelections.get(g.key);
+                        return sel ? [{ name: g.key, value: sel.join(',') }] : [];
+                      }),
+                    ]}
+                    minPlaceholder={String(Math.floor(priceMin))}
+                    maxPlaceholder={String(Math.ceil(priceMax))}
+                    minValue={minParam !== null ? String(minParam) : ''}
+                    maxValue={maxParam !== null ? String(maxParam) : ''}
+                    rangeLabel={`Range in this category: ৳${Math.floor(priceMin).toLocaleString()} – ৳${Math.ceil(priceMax).toLocaleString()}`}
+                  />
                 </div>
               )}
 
@@ -596,7 +594,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                     return (
                       <Link
                         key={o.key}
-                        href={toggleAvailabilityHref(o.key)}
+                        href={toggleAvailabilityHref(o.key)} scroll={false}
                         className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-colors ${
                           active
                             ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950 font-bold shadow-xs'
@@ -624,7 +622,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                       return (
                         <Link
                           key={o.key}
-                          href={toggleFacetHref(g.key, o.key)}
+                          href={toggleFacetHref(g.key, o.key)} scroll={false}
                           className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-colors ${
                             active
                               ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950 font-bold shadow-xs'
@@ -657,7 +655,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                 </span>
                 <div className="flex items-center gap-1">
                   <Link
-                    href={buildHref({ sort: null })}
+                    href={buildHref({ sort: null })} scroll={false}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                       sortBy === 'featured'
                         ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950 shadow-xs'
@@ -667,7 +665,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                     Featured
                   </Link>
                   <Link
-                    href={buildHref({ sort: 'price_asc' })}
+                    href={buildHref({ sort: 'price_asc' })} scroll={false}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                       sortBy === 'price_asc'
                         ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950 shadow-xs'
@@ -677,7 +675,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                     Price: Low to High
                   </Link>
                   <Link
-                    href={buildHref({ sort: 'price_desc' })}
+                    href={buildHref({ sort: 'price_desc' })} scroll={false}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                       sortBy === 'price_desc'
                         ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950 shadow-xs'
@@ -713,15 +711,15 @@ export default async function CategoryPage({ params, searchParams }: Props) {
             {totalPages > 1 && (
               <div className="flex items-center justify-center gap-1.5 flex-wrap pt-2">
                 {currentPage > 1 && (
-                  <Link href={buildHref({ page: currentPage - 1 === 1 ? null : String(currentPage - 1) })} className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">← Prev</Link>
+                  <Link href={buildHref({ page: currentPage - 1 === 1 ? null : String(currentPage - 1) })} scroll={false} className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">← Prev</Link>
                 )}
                 {Array.from({ length: totalPages }, (_, i) => i + 1).filter((n) => n === 1 || n === totalPages || Math.abs(n - currentPage) <= 2).reduce<Array<number | '…'>>((acc, n, i, arr) => { if (i > 0 && n - (arr[i - 1] as number) > 1) acc.push('…'); acc.push(n); return acc; }, []).map((n, i) => n === '…' ? (
                   <span key={`gap-${i}`} className="px-2 text-slate-400 text-xs">…</span>
                 ) : (
-                  <Link key={n} href={buildHref({ page: n === 1 ? null : String(n) })} className={`px-3.5 py-2 rounded-lg text-xs font-semibold ${n === currentPage ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950' : 'bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>{n}</Link>
+                  <Link key={n} href={buildHref({ page: n === 1 ? null : String(n) })} scroll={false} className={`px-3.5 py-2 rounded-lg text-xs font-semibold ${n === currentPage ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950' : 'bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>{n}</Link>
                 ))}
                 {currentPage < totalPages && (
-                  <Link href={buildHref({ page: String(currentPage + 1) })} className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Next →</Link>
+                  <Link href={buildHref({ page: String(currentPage + 1) })} scroll={false} className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Next →</Link>
                 )}
               </div>
             )}
