@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import Link from 'next/link';
+import { createPortal } from 'react-dom';
 import { Menu as MenuIcon, X, ChevronDown } from 'lucide-react';
 import { SubCategory } from '@/lib/categories-data';
 import { useMenu } from '@/components/MenuProvider';
@@ -375,15 +376,18 @@ export default function CategoryNav() {
         </div>
       </div>
 
-      {/* Left sidebar menu — the complete category tree */}
-      {sidebarOpen && (
-        <div className="fixed inset-0 z-[70]">
+      {/* Left sidebar menu — the complete category tree.
+          Rendered through a portal to <body> so no page ancestor can
+          constrain its fixed positioning, at any screen size. */}
+      {sidebarOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-[100]">
           <div
             className="absolute inset-0 bg-black/50"
             onClick={() => setSidebarOpen(false)}
             aria-hidden="true"
           />
-          <aside className="absolute inset-y-0 left-0 w-[330px] max-w-[88vw] bg-white dark:bg-navy-950 shadow-2xl flex flex-col">
+            <aside className="absolute left-0 top-0 h-full w-[330px] max-w-[88vw] bg-white dark:bg-navy-950 shadow-2xl flex flex-col">
             <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-200 dark:border-slate-800">
               <span className="text-sm font-black text-slate-900 dark:text-white">All Categories</span>
               <button
@@ -446,10 +450,11 @@ export default function CategoryNav() {
                   </div>
                 );
               })}
-            </div>
-          </aside>
-        </div>
-      )}
+              </div>
+            </aside>
+          </div>,
+          document.body
+        )}
     </nav>
   );
 }
