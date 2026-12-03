@@ -8,6 +8,39 @@ import { getPcBuilderSlots } from '@/lib/pc-builder-config';
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
+
+    // Slim catalogue-list mode (Admin → Products background load): only the
+    // columns the list renders, via LEFT JOINs instead of per-row subqueries
+    // over the wide products row. Includes draft rows, excludes archived —
+    // the manager applies its own search/filters on the client.
+    if (searchParams.get('fields') === 'list') {
+      const listLimit = Math.min(
+        Math.max(1, parseInt(searchParams.get('limit') || '5000', 10) || 5000),
+        5000
+      );
+      const products = await query<any[]>(
+        `SELECT p.id, p.name, p.slug, p.sku, p.barcode, p.model, p.mpn,
+                p.brand_id, p.category_id, p.purchase_cost, p.selling_price,
+                p.discount_price, p.stock_status, p.status, p.is_featured,
+                p.is_hot, p.is_new, p.is_sale, p.is_pc_builder, p.created_at,
+                b.name as brand_name, c.name as category_name,
+                (SELECT pi.image_url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.id ASC LIMIT 1) as primary_image,
+                (SELECT SUM(quantity) FROM inventory WHERE product_id = p.id) as total_stock,
+                CASE WHEN pd.overview IS NULL OR LENGTH(TRIM(pd.overview)) = 0 THEN '' ELSE 'has-description' END as overview,
+                pd.key_features_json,
+                (SELECT COUNT(*) FROM product_specifications ps WHERE ps.product_id = p.id) as specification_count,
+                seo.meta_title, seo.meta_desc, seo.focus_keyword
+         FROM products p
+         JOIN brands b ON p.brand_id = b.id
+         JOIN categories c ON p.category_id = c.id
+         LEFT JOIN product_descriptions pd ON pd.product_id = p.id
+         LEFT JOIN product_seo seo ON seo.product_id = p.id
+         WHERE p.status != 'archived'
+         ORDER BY p.id DESC LIMIT ${listLimit}`
+      );
+      return NextResponse.json({ products });
+    }
+
     const category = searchParams.get('category');
     const brand = searchParams.get('brand');
     const isPcBuilder = searchParams.get('pc_builder');

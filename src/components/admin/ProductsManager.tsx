@@ -114,6 +114,26 @@ export default function ProductsManager({ initialProducts }: Props) {
   useEffect(() => {
     setProducts(initialProducts);
   }, [initialProducts]);
+  // The server renders only the first page so this screen opens instantly;
+  // the full catalogue (slim list) loads in the background and swaps in,
+  // keeping search, filters and bulk select-all working over everything.
+  const [catalogueLoading, setCatalogueLoading] = useState(true);
+  useEffect(() => {
+    let live = true;
+    setCatalogueLoading(true);
+    fetch('/api/products?fields=list&limit=5000')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (live && d && Array.isArray(d.products)) setProducts(d.products);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (live) setCatalogueLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [initialProducts]);
   const [searchQuery, setSearchQuery] = useState('');
   const [listPage, setListPage] = useState(1);
   const LIST_PAGE_SIZE = 48;
@@ -1092,6 +1112,7 @@ export default function ProductsManager({ initialProducts }: Props) {
           <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
             Showing <strong className="text-slate-900 dark:text-white">{filteredProducts.length === 0 ? 0 : (safeListPage - 1) * LIST_PAGE_SIZE + 1}–{(safeListPage - 1) * LIST_PAGE_SIZE + pagedProducts.length}</strong> of{' '}
             <strong className="text-slate-700 dark:text-slate-200">{filteredProducts.length}</strong> products
+            {catalogueLoading && <span className="text-slate-400"> · loading the full catalogue…</span>}
           </div>
         </div>
       </div>
