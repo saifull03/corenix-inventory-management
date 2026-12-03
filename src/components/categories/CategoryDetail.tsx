@@ -164,7 +164,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   ];
   const FACET_DENY = new Set(['default-tdp', 'tdp', 'type', 'processor-graphics', 'igpu', 'architecture', 'launch_date',
     'memory_types', 'memory_channels', 'memory_type', 'max-number-of-channels', 'maximum-speed',
-    'base-frequency', 'base_clock', 'cpu_base_clock', 'warranty', 'brand', 'model']);
+    'base-frequency', 'base_clock', 'cpu_base_clock', 'warranty', 'brand', 'model', 'l2_cache', 'l2-cache', 'pcie_revision', 'pci_express_revision']);
   const byCode = new Map<string, Array<{ value: string; n: number }>>();
   const nameByCode = new Map<string, string>();
   facetRows.forEach((r) => {
