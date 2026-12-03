@@ -1739,7 +1739,7 @@ export default function ProductForm({ mode, productId, initial, onDeleteClick }:
                 {formData.meta_title || formData.name || 'Product Title Price in BD | CORENIX'}
               </div>
               <div className="text-[11px] text-emerald-400 truncate">
-                https://corenix.com.bd/product/{formData.slug || 'product-url-slug'}
+                https://corenix.com.bd/{formData.slug || 'product-url-slug'}
               </div>
               <p className="text-slate-400 text-xs line-clamp-2">
                 {formData.meta_desc || 'Buy official hardware in Bangladesh with manufacturer warranty from CORENIX. Check specifications, reviews, and multi-branch live stock.'}

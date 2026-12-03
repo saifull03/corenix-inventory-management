@@ -107,7 +107,7 @@ export default function CartPage() {
                       />
                       <div className="min-w-0 flex-1">
                         <Link
-                          href={item.slug ? `/product/${item.slug}` : '#'}
+                          href={item.slug ? `/${item.slug}` : '#'}
                           className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white hover:text-sky-600 dark:hover:text-brand-400 line-clamp-2 transition-colors"
                         >
                           {item.name}

@@ -127,7 +127,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       {/* Product Image Area - Uniform fixed height for all cards */}
       <div className="relative flex h-52 sm:h-60 w-full shrink-0 items-center justify-center overflow-hidden bg-white p-4 sm:p-5 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800/80">
         <Link
-          href={`/product/${product.slug}`}
+          href={`/${product.slug}`}
           className="flex h-full w-full items-center justify-center"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -151,7 +151,7 @@ export default function ProductCard({ product }: ProductCardProps) {
         <div className="h-11 sm:h-12 overflow-hidden mb-2">
           <div className="line-clamp-2 text-sm sm:text-base font-semibold leading-snug text-slate-900 dark:text-white">
             <Link
-              href={`/product/${product.slug}`}
+              href={`/${product.slug}`}
               title={product.name}
               className="text-slate-900 dark:text-white hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
             >

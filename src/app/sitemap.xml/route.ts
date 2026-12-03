@@ -32,7 +32,7 @@ export async function GET() {
     }
 
     for (const p of products || []) {
-      urls.push(`<url><loc>${baseUrl}/product/${p.slug}</loc>${p.updated_at ? `<lastmod>${new Date(p.updated_at).toISOString()}</lastmod>` : ''}<priority>0.8</priority><changefreq>daily</changefreq></url>`);
+      urls.push(`<url><loc>${baseUrl}/${p.slug}</loc>${p.updated_at ? `<lastmod>${new Date(p.updated_at).toISOString()}</lastmod>` : ''}<priority>0.8</priority><changefreq>daily</changefreq></url>`);
     }
 
     for (const sp of seoPages || []) {

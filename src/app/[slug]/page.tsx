@@ -9,6 +9,9 @@ import { SeoLandingPage, Product } from '@/lib/types';
 import { HelpCircle, ArrowRight } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getSiteName } from '@/lib/site-settings';
+import { permanentRedirect } from 'next/navigation';
+import { getRedirectTarget } from '@/lib/redirects';
+import ProductDetailPage, { productMetadata } from '@/components/products/ProductDetail';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -17,6 +20,13 @@ interface Props {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const siteName = await getSiteName();
   const { slug } = await params;
+
+  // Products live at the root now (/<slug>) — their metadata wins first.
+  const product = await queryOne<any>(
+    `SELECT id FROM products WHERE slug = ? AND status = 'published'`,
+    [slug]
+  );
+  if (product) return productMetadata({ params });
 
   // Check SEO landing pages
   const seoPage = await queryOne<SeoLandingPage>(
@@ -56,6 +66,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function DynamicSlugPage({ params }: Props) {
   const siteName = await getSiteName();
   const { slug } = await params;
+
+  // 0. Product detail (products are served from the root: /<slug>)
+  const product = await queryOne<any>(
+    `SELECT id FROM products WHERE slug = ? AND status = 'published'`,
+    [slug]
+  );
+  if (product) {
+    return <ProductDetailPage params={params} />;
+  }
 
   // 1. Try SEO Landing Page
   const seoPage = await queryOne<any>(
@@ -161,6 +180,12 @@ export default async function DynamicSlugPage({ params }: Props) {
         <Footer />
       </div>
     );
+  }
+
+  // Deleted/archived products may carry an admin-chosen redirect.
+  const redirectTarget = await getRedirectTarget(slug);
+  if (redirectTarget) {
+    permanentRedirect(redirectTarget);
   }
 
   notFound();

@@ -1,7 +1,7 @@
 import { query, queryOne } from '@/lib/db';
 
 // URL redirects for deleted / archived products.
-// When a product goes away, its public URL /product/<slug> would normally
+// When a product goes away, its public URL /<slug> would normally
 // 404. An admin can instead leave a redirect so visitors and search engines
 // land on a chosen page (homepage, the category page, or another product).
 
@@ -24,7 +24,7 @@ export function isValidRedirectTarget(target: unknown, sourceSlug?: string): tar
   if (typeof target !== 'string') return false;
   const t = target.trim();
   if (!t.startsWith('/') || t.startsWith('//') || t.length > 500) return false;
-  if (sourceSlug && t === `/product/${sourceSlug}`) return false;
+  if (sourceSlug && t === `/${sourceSlug}`) return false;
   return true;
 }
 

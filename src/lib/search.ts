@@ -206,7 +206,7 @@ export async function getAutocompleteSuggestions(queryText: string): Promise<Arr
   products.forEach(p => results.push({
     text: p.name,
     type: 'product',
-    slug: `/product/${p.slug}`,
+    slug: `/${p.slug}`,
     image: p.primary_image || 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?auto=format&fit=crop&w=150&q=80',
     price: Number(p.selling_price || 0),
     discount_price: p.discount_price ? Number(p.discount_price) : undefined,

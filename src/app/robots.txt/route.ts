@@ -7,7 +7,6 @@ export async function GET() {
   const content = `User-agent: *
 Allow: /
 Allow: /products
-Allow: /product/
 Allow: /category/
 Allow: /brand/
 Allow: /pc-builder

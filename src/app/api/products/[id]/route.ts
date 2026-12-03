@@ -338,7 +338,7 @@ export async function PUT(req: NextRequest, { params }: RouteContext) {
           meta_title || `${name} Price in Bangladesh | CORENIX`,
           meta_desc || `Buy ${name} at lowest price from CORENIX Bangladesh. Genuine warranty and multi-branch stock.`,
           focus_keyword || (name || '').toLowerCase(),
-          `https://corenix.com.bd/product/${slug}`,
+          `https://corenix.com.bd/${slug}`,
           productId,
         ]
       );
@@ -351,7 +351,7 @@ export async function PUT(req: NextRequest, { params }: RouteContext) {
           meta_title || `${name} Price in Bangladesh | CORENIX`,
           meta_desc || `Buy ${name} at lowest price from CORENIX Bangladesh. Genuine warranty and multi-branch stock.`,
           focus_keyword || (name || '').toLowerCase(),
-          `https://corenix.com.bd/product/${slug}`,
+          `https://corenix.com.bd/${slug}`,
           meta_title || `${name} | CORENIX`,
           meta_desc || `Official ${name} available in Bangladesh.`,
         ]

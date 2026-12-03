@@ -376,7 +376,7 @@ export default function ProductsManager({ initialProducts }: Props) {
 
   const bulkRedirectTarget = (): string => {
     if (redirectChoice === 'home') return '/';
-    if (redirectChoice === 'product' && redirectProductSlug) return `/product/${redirectProductSlug}`;
+    if (redirectChoice === 'product' && redirectProductSlug) return `/${redirectProductSlug}`;
     return '';
   };
 
@@ -703,7 +703,7 @@ export default function ProductsManager({ initialProducts }: Props) {
                           {p.name}
                         </span>
                         <span className="block truncate text-[10px] font-mono text-slate-400">
-                          {p.sku} · /product/{p.slug}
+                          {p.sku} · /{p.slug}
                         </span>
                       </button>
                     ))}
@@ -1447,7 +1447,7 @@ export default function ProductsManager({ initialProducts }: Props) {
 
                           {/* View Storefront */}
                           <Link
-                            href={`/product/${p.slug}`}
+                            href={`/${p.slug}`}
                             target="_blank"
                             className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:hover:text-white transition-colors"
                             title="View public storefront page"
@@ -1647,7 +1647,7 @@ export default function ProductsManager({ initialProducts }: Props) {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs font-bold text-slate-800 dark:text-slate-100">{p.name}</p>
                         <p className="truncate text-[11px] font-mono text-slate-400">
-                          {p.sku} · /product/{p.slug}
+                          {p.sku} · /{p.slug}
                         </p>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
                           Archived: {fmtDate(p.updated_at)} ·{' '}
@@ -1718,7 +1718,7 @@ export default function ProductsManager({ initialProducts }: Props) {
                         )}
                       </p>
                       <p className="truncate text-[11px] font-mono text-slate-400">
-                        {p.sku ? `${p.sku} · ` : ''}/product/{p.slug}
+                        {p.sku ? `${p.sku} · ` : ''}/{p.slug}
                       </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
                         Deleted: {fmtDate(p.deleted_at)} ·{' '}
@@ -1829,7 +1829,7 @@ export default function ProductsManager({ initialProducts }: Props) {
                     className="flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950/50 px-3.5 py-2.5"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-mono text-rose-500 truncate">/product/{r.source_slug}</p>
+                      <p className="text-xs font-mono text-rose-500 truncate">/{r.source_slug}</p>
                       <p className="text-xs font-mono text-emerald-600 dark:text-emerald-400 truncate">
                         → {r.target_url}
                       </p>

@@ -131,7 +131,7 @@ export default function AdminStockNotificationsPage() {
                 <tr key={r.id} className="border-t border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-navy-900/50">
                   <td className="px-4 py-3">
                     {r.product_slug ? (
-                      <Link href={`/product/${r.product_slug}`} target="_blank" className="font-bold text-slate-800 dark:text-slate-100 hover:text-brand-500 inline-flex items-center gap-1">
+                      <Link href={`/${r.product_slug}`} target="_blank" className="font-bold text-slate-800 dark:text-slate-100 hover:text-brand-500 inline-flex items-center gap-1">
                         {r.product_name || `Product #${r.product_id}`}
                         <ExternalLink className="w-3 h-3" />
                       </Link>

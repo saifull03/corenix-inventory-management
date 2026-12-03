@@ -208,7 +208,7 @@ export default function EditProductPage() {
   const deleteRedirectTarget = (): string => {
     if (redirectChoice === 'home') return '/';
     if (redirectChoice === 'category' && selectedCategory?.slug) return `/category/${selectedCategory.slug}`;
-    if (redirectChoice === 'product' && redirectProductSlug) return `/product/${redirectProductSlug}`;
+    if (redirectChoice === 'product' && redirectProductSlug) return `/${redirectProductSlug}`;
     return '';
   };
 
@@ -407,7 +407,7 @@ export default function EditProductPage() {
                                   {p.name}
                                 </span>
                                 <span className="block truncate text-[10px] font-mono text-slate-400">
-                                  /product/{p.slug}
+                                  /{p.slug}
                                 </span>
                               </button>
                             ))}
