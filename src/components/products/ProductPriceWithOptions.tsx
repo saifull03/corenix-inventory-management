@@ -60,11 +60,6 @@ export default function ProductPriceWithOptions({ sellingPrice, discountPrice, s
             )}
           </>
         )}
-        {(model || sku) && (
-          <span className="ml-auto px-3 py-1 rounded-lg border border-[#B8400A] text-[#B8400A] dark:text-[#FF8A47] dark:border-[#FF8A47]/50 text-xs font-semibold">
-            {model || sku}
-          </span>
-        )}
       </div>
 
       {/* Option selectors — shown directly under the price */}
