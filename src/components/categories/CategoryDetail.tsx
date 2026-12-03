@@ -98,7 +98,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
 
   // ---- Specification facets + availability counts (real data, this tree) ----
   const facetRows = await query<any[]>(
-    `SELECT a.code as code, a.name as name, ps.value as value, COUNT(DISTINCT ps.product_id) as n
+    `SELECT a.code as code, a.name as name, ps.attribute_value as value, COUNT(DISTINCT ps.product_id) as n
      FROM product_specifications ps
      JOIN attributes a ON a.id = ps.attribute_id
      JOIN products p ON p.id = ps.product_id
@@ -110,7 +110,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
        )
        SELECT id FROM cat_tree
      )
-     GROUP BY a.code, a.name, ps.value`,
+     GROUP BY a.code, a.name, ps.attribute_value`,
     [treeRootId]
   );
   const availabilityRows = await query<any[]>(
@@ -306,14 +306,14 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     if (!g) return;
     const codeList = g.codes.map(() => '?').join(',');
     if (g.kind === 'exact') {
-      conditions.push(`EXISTS (SELECT 1 FROM product_specifications ps JOIN attributes a ON a.id = ps.attribute_id WHERE ps.product_id = p.id AND a.code IN (${codeList}) AND ps.value IN (${selected.map(() => '?').join(',')}))`);
+      conditions.push(`EXISTS (SELECT 1 FROM product_specifications ps JOIN attributes a ON a.id = ps.attribute_id WHERE ps.product_id = p.id AND a.code IN (${codeList}) AND ps.attribute_value IN (${selected.map(() => '?').join(',')}))`);
       queryParams.push(...g.codes, ...selected);
     } else if (g.kind === 'numexact') {
-      conditions.push(`EXISTS (SELECT 1 FROM product_specifications ps JOIN attributes a ON a.id = ps.attribute_id WHERE ps.product_id = p.id AND a.code IN (${codeList}) AND CAST(substring(ps.value from '([0-9]+)') AS INTEGER) IN (${selected.map(() => '?').join(',')}))`);
+      conditions.push(`EXISTS (SELECT 1 FROM product_specifications ps JOIN attributes a ON a.id = ps.attribute_id WHERE ps.product_id = p.id AND a.code IN (${codeList}) AND CAST(substring(ps.attribute_value from '([0-9]+)') AS INTEGER) IN (${selected.map(() => '?').join(',')}))`);
       queryParams.push(...g.codes, ...selected.map((x) => Number(x)));
     } else {
       const ranges = selected.map((k) => { const [lo, hi] = k.split('-').map(Number); return { lo, hi }; });
-      const ors = ranges.map(() => `(CAST(substring(ps.value from '([0-9]+(\\.[0-9]+)?)') AS FLOAT) >= ? AND CAST(substring(ps.value from '([0-9]+(\\.[0-9]+)?)') AS FLOAT) < ?)`).join(' OR ');
+      const ors = ranges.map(() => `(CAST(substring(ps.attribute_value from '([0-9]+(\\.[0-9]+)?)') AS FLOAT) >= ? AND CAST(substring(ps.attribute_value from '([0-9]+(\\.[0-9]+)?)') AS FLOAT) < ?)`).join(' OR ');
       conditions.push(`EXISTS (SELECT 1 FROM product_specifications ps JOIN attributes a ON a.id = ps.attribute_id WHERE ps.product_id = p.id AND a.code IN (${codeList}) AND (${ors}))`);
       queryParams.push(...g.codes, ...ranges.flatMap((r) => [r.lo, r.hi]));
     }
@@ -365,6 +365,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
        )
        SELECT id FROM cat_tree
      ) AND p.status = \'published\'
+     GROUP BY b.id, b.name, b.slug
      ORDER BY b.name ASC`,
     [treeRootId]
   );
