@@ -14,10 +14,9 @@ import { getRedirectTarget } from '@/lib/redirects';
 import ProductDetailPage, { productMetadata } from '@/components/products/ProductDetail';
 import CategoryDetailPage, { categoryMetadata } from '@/components/categories/CategoryDetail';
 
-// Product / category / landing / CMS pages are cached at the edge and
-// refreshed in the background every 2 minutes; filtered category views
-// (query strings) still render per-request.
-export const revalidate = 120;
+// This route renders per-request by design: category pages read
+// searchParams for their filters. The heavy database work underneath is
+// cached for 120s in lib/storefront-data, so repeat visits stay fast.
 
 interface Props {
   params: Promise<{ slug: string }>;

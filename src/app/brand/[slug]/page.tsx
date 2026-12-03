@@ -11,9 +11,7 @@ import type { Metadata } from 'next';
 import { SITE_URL, absoluteUrl, DEFAULT_OG_IMAGE } from '@/lib/site';
 import { getSiteName } from '@/lib/site-settings';
 
-// Brand pages are cached at the edge and refreshed every 2 minutes;
-// sorted/paged views (query strings) still render per-request.
-export const revalidate = 120;
+// Brand pages render per-request (sort/pagination read searchParams).
 
 interface Props {
   params: Promise<{ slug: string }>;
