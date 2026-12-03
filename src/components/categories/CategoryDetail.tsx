@@ -138,34 +138,122 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     if (st.includes('upcoming') || st.includes('coming')) availabilityCounts.upcoming += Number(r.n);
   });
 
-  type FacetOption = { key: string; label: string; count: number };
-  type FacetGroup = { key: string; label: string; codes: string[]; kind: 'exact' | 'numexact' | 'bucket'; options: FacetOption[] };
+  type FacetOption = { key: string; label: string; count: number; patterns?: string[]; notPatterns?: string[] };
+  type FacetGroup = { key: string; label: string; codes: string[]; kind: 'exact' | 'numexact' | 'bucket' | 'contains'; options: FacetOption[] };
+  type FacetDef = {
+    key: string; label: string; codes: string[]; kind: FacetGroup['kind'];
+    scopes?: string[]; maxOptions?: number;
+    buckets?: Array<{ key: string; label: string; lo: number; hi: number }>;
+    containsOptions?: Array<{ key: string; label: string; patterns: string[]; notPatterns?: string[] }>;
+  };
   const firstNum = (v: string): number | null => {
     const m = String(v).match(/([0-9]+(?:\.[0-9]+)?)/);
     return m ? parseFloat(m[1]) : null;
   };
-  const CONCEPTS: Array<{ key: string; label: string; codes: string[]; kind: 'exact' | 'numexact' | 'bucket'; buckets?: Array<{ key: string; label: string; lo: number; hi: number }> }> = [
-    { key: 'socket', label: 'Socket', codes: ['cpu_socket', 'socket', 'sockets', 'supported-socket'], kind: 'exact' },
-    { key: 'cores', label: 'Number Of Core', codes: ['cores', 'cpu_cores'], kind: 'numexact' },
-    { key: 'threads', label: 'Number Of Thread', codes: ['threads', 'cpu_threads'], kind: 'numexact' },
-    { key: 'clock', label: 'Clock Speed', codes: ['maximum-turbo-frequency', 'boost_clock', 'cpu_boost_clock'], kind: 'bucket',
+  // Curated filter definitions per category family (Star Tech style), bound to
+  // the attribute codes that actually exist in the catalogue data.
+  const FACET_DEFS: FacetDef[] = [
+    // Processor + Motherboard
+    { key: 'socket', label: 'Socket', codes: ['cpu_socket', 'socket', 'sockets', 'supported-socket'], kind: 'exact', scopes: ['processor', 'motherboard'] },
+    { key: 'cores', label: 'Number Of Core', codes: ['cores', 'cpu_cores'], kind: 'numexact', scopes: ['processor'] },
+    { key: 'threads', label: 'Number Of Thread', codes: ['threads', 'cpu_threads'], kind: 'numexact', scopes: ['processor'] },
+    { key: 'clock', label: 'Clock Speed', codes: ['maximum-turbo-frequency', 'boost_clock', 'cpu_boost_clock'], kind: 'bucket', scopes: ['processor'],
       buckets: [
         { key: '0-3.45', label: 'Up to 3.4GHz', lo: 0, hi: 3.45 },
         { key: '3.45-4.45', label: '3.5GHz to 4.4GHz', lo: 3.45, hi: 4.45 },
         { key: '4.45-5.45', label: '4.5GHz to 5.4GHz', lo: 4.45, hi: 5.45 },
         { key: '5.45-999', label: 'Above 5.4GHz', lo: 5.45, hi: 999 },
       ] },
-    { key: 'cache', label: 'Cache', codes: ['cache', 'l3_cache', 'cpu_cache'], kind: 'bucket',
+    { key: 'cache', label: 'Cache', codes: ['cache', 'l3_cache', 'cpu_cache'], kind: 'bucket', scopes: ['processor'],
       buckets: [
         { key: '0-8.5', label: 'Up to 8MB', lo: 0, hi: 8.5 },
         { key: '8.5-16.5', label: '8MB to 16MB', lo: 8.5, hi: 16.5 },
         { key: '16.5-32.5', label: '16MB to 32MB', lo: 16.5, hi: 32.5 },
         { key: '32.5-99999', label: 'Above 32MB', lo: 32.5, hi: 99999 },
       ] },
+    { key: 'chipset', label: 'Chipset', codes: ['chipset'], kind: 'exact', scopes: ['motherboard'], maxOptions: 12 },
+    { key: 'form_factor', label: 'Form Factor', codes: ['form-factor'], kind: 'contains', scopes: ['motherboard'],
+      containsOptions: [
+        { key: 'micro-atx', label: 'Micro ATX', patterns: ['Micro', 'mATX', 'MATX'] },
+        { key: 'mini-itx', label: 'Mini ITX', patterns: ['ITX'] },
+        { key: 'e-atx', label: 'E-ATX', patterns: ['E-ATX', 'EATX'] },
+      ] },
+    { key: 'mem_slots', label: 'Memory Slots', codes: ['memory_slots'], kind: 'numexact', scopes: ['motherboard'] },
+    // RAM (desktop, laptop, server/ECC)
+    { key: 'capacity', label: 'Capacity', codes: ['capacity'], kind: 'numexact', scopes: ['ram', 'ecc-memory'] },
+    { key: 'ram_type', label: 'Memory Type', codes: ['memory_type', 'type'], kind: 'contains', scopes: ['ram', 'ecc-memory', 'motherboard'],
+      containsOptions: [
+        { key: 'DDR5', label: 'DDR5', patterns: ['DDR5'] },
+        { key: 'DDR4', label: 'DDR4', patterns: ['DDR4'] },
+        { key: 'DDR3', label: 'DDR3', patterns: ['DDR3'] },
+      ] },
+    { key: 'speed', label: 'Bus Speed', codes: ['tested_speed', 'frequency'], kind: 'numexact', scopes: ['ram', 'ecc-memory'] },
+    // SSD
+    { key: 'capacity', label: 'Capacity', codes: ['capacity', 'capacity-gb'], kind: 'numexact', scopes: ['ssd', 'hard-disk'] },
+    { key: 'interface', label: 'Interface', codes: ['interface', 'interface-type'], kind: 'contains', scopes: ['ssd', 'hard-disk'],
+      containsOptions: [
+        { key: 'nvme', label: 'NVMe', patterns: ['NVMe'] },
+        { key: 'sata', label: 'SATA', patterns: ['SATA'] },
+        { key: 'sas', label: 'SAS', patterns: ['SAS'] },
+      ] },
+    { key: 'form_factor', label: 'Form Factor', codes: ['form-factor'], kind: 'contains', scopes: ['ssd'],
+      containsOptions: [
+        { key: 'm2-2280', label: 'M.2 2280', patterns: ['2280'] },
+        { key: 'm2-2242', label: 'M.2 2242', patterns: ['2242'] },
+        { key: '2.5-inch', label: '2.5 Inch', patterns: ['2.5'] },
+      ] },
+    { key: 'rpm', label: 'RPM', codes: ['rpm-class', 'rpm'], kind: 'numexact', scopes: ['hard-disk'] },
+    // Graphics Card
+    { key: 'memory_size', label: 'Memory Size', codes: ['size'], kind: 'numexact', scopes: ['graphics-card'] },
+    { key: 'gpu_mem_type', label: 'Memory Type', codes: ['type'], kind: 'exact', scopes: ['graphics-card'] },
+    // Monitor
+    { key: 'display_size', label: 'Display Size', codes: ['display-size'], kind: 'bucket', scopes: ['monitor'],
+      buckets: [
+        { key: '0-20', label: 'Under 20"', lo: 0, hi: 20 },
+        { key: '20-23.5', label: '20" to 23"', lo: 20, hi: 23.5 },
+        { key: '23.5-25.5', label: '24" to 25"', lo: 23.5, hi: 25.5 },
+        { key: '25.5-29', label: '26" to 28"', lo: 25.5, hi: 29 },
+        { key: '29-33', label: '29" to 32"', lo: 29, hi: 33 },
+        { key: '33-999', label: 'Above 32"', lo: 33, hi: 999 },
+      ] },
+    { key: 'resolution', label: 'Resolution', codes: ['resolution'], kind: 'contains', scopes: ['monitor'],
+      containsOptions: [
+        { key: 'uhd', label: '4K UHD (3840 x 2160)', patterns: ['3840'] },
+        { key: 'qhd', label: 'QHD (2560 x 1440)', patterns: ['2560'] },
+        { key: 'fhd', label: 'FHD (1920 x 1080)', patterns: ['1920'] },
+        { key: 'hd', label: 'HD (1366 x 768)', patterns: ['1366'] },
+      ] },
+    { key: 'panel', label: 'Panel Type', codes: ['panel-type'], kind: 'exact', scopes: ['monitor'], maxOptions: 10 },
+    { key: 'refresh', label: 'Refresh Rate', codes: ['refresh-rate'], kind: 'numexact', scopes: ['monitor'], maxOptions: 10 },
+    // Casing
+    { key: 'case_type', label: 'Type', codes: ['type'], kind: 'exact', scopes: ['casing'] },
+    { key: 'mobo_support', label: 'Motherboard Support', codes: ['motherboard-support'], kind: 'contains', scopes: ['casing'],
+      containsOptions: [
+        { key: 'atx', label: 'ATX', patterns: ['ATX,'] },
+        { key: 'micro-atx', label: 'Micro ATX', patterns: ['Micro', 'M-ATX'] },
+        { key: 'mini-itx', label: 'Mini ITX', patterns: ['ITX'] },
+      ] },
+    // Power Supply
+    { key: 'wattage', label: 'Wattage', codes: ['total-power', 'continuous-power'], kind: 'numexact', scopes: ['power-supply'] },
+    { key: 'modular', label: 'Modular Type', codes: ['modular-type'], kind: 'contains', scopes: ['power-supply'],
+      containsOptions: [
+        { key: 'non-modular', label: 'Non Modular', patterns: ['Non'] },
+        { key: 'modular', label: 'Modular', patterns: ['Modular'], notPatterns: ['Non'] },
+      ] },
+    // Laptop
+    { key: 'cpu_brand', label: 'Processor', codes: ['processor-brand'], kind: 'exact', scopes: ['laptop'] },
+    { key: 'display_size', label: 'Display Size', codes: ['display-size'], kind: 'numexact', scopes: ['laptop'] },
+    { key: 'laptop_ram', label: 'RAM', codes: ['ram'], kind: 'numexact', scopes: ['laptop'] },
+    { key: 'laptop_ram_type', label: 'RAM Type', codes: ['ram-type'], kind: 'exact', scopes: ['laptop'] },
+    // Keyboard
+    { key: 'keys', label: 'Number Of Keys', codes: ['keys'], kind: 'numexact', scopes: ['keyboard'] },
+    { key: 'kb_type', label: 'Type', codes: ['type'], kind: 'exact', scopes: ['keyboard'] },
   ];
   const FACET_DENY = new Set(['default-tdp', 'tdp', 'type', 'processor-graphics', 'igpu', 'architecture', 'launch_date',
     'memory_types', 'memory_channels', 'memory_type', 'max-number-of-channels', 'maximum-speed',
-    'base-frequency', 'base_clock', 'cpu_base_clock', 'warranty', 'brand', 'model', 'l2_cache', 'l2-cache', 'pcie_revision', 'pci_express_revision']);
+    'base-frequency', 'base_clock', 'cpu_base_clock', 'warranty', 'brand', 'model', 'l2_cache', 'l2-cache',
+    'pcie_revision', 'pci_express_revision', 'hdmi', 'audio', 'others', 'color', 'color-s', 'dimension',
+    'dimensions', 'weight', 'bluetooth', 'dimension-mm', 'size']);
   const byCode = new Map<string, Array<{ value: string; n: number }>>();
   const nameByCode = new Map<string, string>();
   facetRows.forEach((r) => {
@@ -174,42 +262,67 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     byCode.set(r.code, arr);
     nameByCode.set(r.code, String(r.name));
   });
+  const slugLc = String(category.slug || '').toLowerCase();
   const usedCodes = new Set<string>();
   const facetGroups: FacetGroup[] = [];
-  for (const c of CONCEPTS) {
-    const rows = c.codes.flatMap((code) => { usedCodes.add(code); return byCode.get(code) || []; });
+  for (const def of FACET_DEFS) {
+    if (def.scopes && !def.scopes.some((p) => slugLc.includes(p))) continue;
+    if (facetGroups.some((g) => g.key === def.key)) continue;
+    const rows = def.codes.flatMap((code) => { usedCodes.add(code); return byCode.get(code) || []; });
     if (!rows.length) continue;
     let options: FacetOption[] = [];
-    if (c.kind === 'exact') {
+    if (def.kind === 'exact') {
       const agg = new Map<string, number>();
       rows.forEach((r) => agg.set(r.value, (agg.get(r.value) || 0) + r.n));
       options = [...agg.entries()].map(([value, count]) => ({ key: value, label: value, count }))
-        .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
-    } else if (c.kind === 'numexact') {
+        .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, undefined, { numeric: true }));
+    } else if (def.kind === 'numexact') {
       const agg = new Map<number, number>();
       rows.forEach((r) => { const n = firstNum(r.value); if (n !== null) agg.set(n, (agg.get(n) || 0) + r.n); });
-      options = [...agg.entries()].sort((a, b) => a[0] - b[0]).map(([n, count]) => ({ key: String(n), label: String(n), count }));
-    } else {
-      options = (c.buckets || []).map((b) => ({
+      options = [...agg.entries()].sort((a, b) => b[1] - a[1]).slice(0, def.maxOptions || 14)
+        .sort((a, b) => a[0] - b[0]).map(([n, count]) => ({ key: String(n), label: String(n), count }));
+    } else if (def.kind === 'bucket') {
+      options = (def.buckets || []).map((b) => ({
         key: b.key, label: b.label,
         count: rows.reduce((sum, r) => { const n = firstNum(r.value); return sum + (n !== null && n >= b.lo && n < b.hi ? r.n : 0); }, 0),
       })).filter((o) => o.count > 0);
+    } else {
+      // contains — a value counts toward the FIRST option it matches (exclusive)
+      options = (def.containsOptions || []).map((o) => ({
+        key: o.key, label: o.label, patterns: o.patterns, notPatterns: o.notPatterns,
+        count: 0,
+      }));
+      rows.forEach((r) => {
+        const v = r.value.toLowerCase();
+        for (const o of options) {
+          const hit = (o.patterns || []).some((pat) => v.includes(pat.toLowerCase()))
+            && !(o.notPatterns || []).some((pat) => v.includes(pat.toLowerCase()));
+          if (hit) { o.count += r.n; break; }
+        }
+      });
+      options = options.filter((o) => o.count > 0);
     }
-    if (options.length >= 2) facetGroups.push({ key: c.key, label: c.label, codes: c.codes, kind: c.kind, options });
+    if (def.kind === 'exact' && def.maxOptions) options = options.slice(0, def.maxOptions);
+    if (options.length >= 2 || (options.length >= 1 && def.kind === 'contains')) {
+      if (options.length >= 1) facetGroups.push({ key: def.key, label: def.label, codes: def.codes, kind: def.kind, options });
+    }
   }
-  const genericCandidates = [...byCode.entries()]
-    .filter(([code]) => !usedCodes.has(code) && !FACET_DENY.has(code))
-    .map(([code, rows]) => ({ code, rows, distinct: new Set(rows.map((r) => r.value)).size, products: rows.reduce((sum, r) => sum + r.n, 0) }))
-    .filter((g) => g.distinct >= 2 && g.distinct <= 12 && g.products >= 8)
-    .sort((a, b) => b.products - a.products)
-    .slice(0, 3);
-  for (const g of genericCandidates) {
-    const agg = new Map<string, number>();
-    g.rows.forEach((r) => agg.set(r.value, (agg.get(r.value) || 0) + r.n));
-    const options = [...agg.entries()].map(([value, count]) => ({ key: value, label: value, count }))
-      .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
-    if (options.length >= 2) {
-      facetGroups.push({ key: g.code, label: nameByCode.get(g.code) || g.code, codes: [g.code], kind: 'exact', options });
+  // Generic fallback — only when no curated group matched this page
+  if (facetGroups.length === 0) {
+    const genericCandidates = [...byCode.entries()]
+      .filter(([code]) => !usedCodes.has(code) && !FACET_DENY.has(code))
+      .map(([code, rows]) => ({ code, rows, distinct: new Set(rows.map((r) => r.value)).size, products: rows.reduce((sum, r) => sum + r.n, 0) }))
+      .filter((g) => g.distinct >= 2 && g.distinct <= 12 && g.products >= 8)
+      .sort((a, b) => b.products - a.products)
+      .slice(0, 3);
+    for (const g of genericCandidates) {
+      const agg = new Map<string, number>();
+      g.rows.forEach((r) => agg.set(r.value, (agg.get(r.value) || 0) + r.n));
+      const options = [...agg.entries()].map(([value, count]) => ({ key: value, label: value, count }))
+        .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+      if (options.length >= 2) {
+        facetGroups.push({ key: g.code, label: nameByCode.get(g.code) || g.code, codes: [g.code], kind: 'exact', options });
+      }
     }
   }
 
@@ -309,6 +422,27 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     if (g.kind === 'exact') {
       conditions.push(`EXISTS (SELECT 1 FROM product_specifications ps JOIN attributes a ON a.id = ps.attribute_id WHERE ps.product_id = p.id AND a.code IN (${codeList}) AND ps.attribute_value IN (${selected.map(() => '?').join(',')}))`);
       queryParams.push(...g.codes, ...selected);
+    } else if (g.kind === 'contains') {
+      const ors: string[] = [];
+      const valParams: any[] = [];
+      selected.forEach((key) => {
+        const opt = g.options.find((o) => o.key === key);
+        if (!opt) return;
+        const pats = opt.patterns || [opt.key];
+        const pos = pats.map(() => 'ps.attribute_value ILIKE ?').join(' OR ');
+        let clause = `(${pos})`;
+        valParams.push(...pats.map((pat) => `%${pat}%`));
+        const nots = opt.notPatterns || [];
+        if (nots.length) {
+          clause += ` AND NOT (${nots.map(() => 'ps.attribute_value ILIKE ?').join(' OR ')})`;
+          valParams.push(...nots.map((pat) => `%${pat}%`));
+        }
+        ors.push(`(${clause})`);
+      });
+      if (ors.length) {
+        conditions.push(`EXISTS (SELECT 1 FROM product_specifications ps JOIN attributes a ON a.id = ps.attribute_id WHERE ps.product_id = p.id AND a.code IN (${codeList}) AND (${ors.join(' OR ')}))`);
+        queryParams.push(...g.codes, ...valParams);
+      }
     } else if (g.kind === 'numexact') {
       conditions.push(`EXISTS (SELECT 1 FROM product_specifications ps JOIN attributes a ON a.id = ps.attribute_id WHERE ps.product_id = p.id AND a.code IN (${codeList}) AND CAST(substring(ps.attribute_value from '([0-9]+)') AS INTEGER) IN (${selected.map(() => '?').join(',')}))`);
       queryParams.push(...g.codes, ...selected.map((x) => Number(x)));
