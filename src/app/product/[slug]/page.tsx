@@ -335,6 +335,25 @@ export default async function ProductDetailPage({ params }: Props) {
                   <CreditCard className="w-3.5 h-3.5" />
                   <span>View EMI Options</span>
                 </Link>
+                {/* Status + SKU pills beside the quick actions */}
+                <span
+                  className={`flex items-center gap-1.5 px-3 h-8 rounded-lg border text-xs font-semibold ${
+                    totalAvailableStock > 0
+                      ? 'border-emerald-300 dark:border-emerald-700 text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30'
+                      : 'border-rose-300 dark:border-rose-700 text-rose-500 bg-rose-50 dark:bg-rose-950/30'
+                  }`}
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${totalAvailableStock > 0 ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                  Status: {totalAvailableStock > 0 ? 'In Stock' : 'Out of Stock'}
+                </span>
+                <span className="flex items-center gap-1.5 px-3 h-8 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 text-xs font-medium">
+                  SKU: <span className="font-semibold text-slate-800 dark:text-slate-100">{product.sku}</span>
+                </span>
+                {product.model ? (
+                  <span className="flex items-center gap-1.5 px-3 h-8 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 text-xs font-medium">
+                    Model: <span className="font-semibold text-slate-800 dark:text-slate-100">{product.model}</span>
+                  </span>
+                ) : null}
               </div>
 
               {/* Key Features List */}
