@@ -675,7 +675,7 @@ export default function AdminBannersPage() {
                       required
                       value={form.link_url}
                       onChange={e => setForm(f => ({ ...f, link_url: e.target.value }))}
-                      placeholder="/categories/graphics-card or /products"
+                      placeholder="/graphics-card or /products"
                       className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm font-medium placeholder:text-slate-400 focus:outline-none focus:border-sky-500 dark:focus:border-sky-400 transition-colors"
                     />
                   </div>
@@ -761,7 +761,7 @@ export default function AdminBannersPage() {
                         required
                         value={form.link_url}
                         onChange={e => setForm(f => ({ ...f, link_url: e.target.value }))}
-                        placeholder="/products or /categories/gpu"
+                        placeholder="/products or /gpu"
                         className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm font-medium placeholder:text-slate-400 focus:outline-none focus:border-sky-500 dark:focus:border-sky-400 transition-colors"
                       />
                     </div>

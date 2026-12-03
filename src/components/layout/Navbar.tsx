@@ -390,7 +390,7 @@ export default function Navbar() {
                 <div key={cat.slug} className="border border-slate-100 dark:border-slate-800/80 rounded-xl overflow-hidden">
                   <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-50 dark:bg-navy-900">
                     <Link
-                      href={`/categories/${cat.slug}`}
+                      href={`/${cat.slug}`}
                       onClick={() => setIsMobileMenuOpen(false)}
                       className="text-sm font-semibold text-slate-800 dark:text-slate-200 hover:text-red-600 dark:hover:text-red-400"
                     >
@@ -410,7 +410,7 @@ export default function Navbar() {
                       {subItems.map((sub) => (
                         <div key={sub.slug} className="py-1">
                           <Link
-                            href={`/categories/${sub.slug}`}
+                            href={`/${sub.slug}`}
                             onClick={() => setIsMobileMenuOpen(false)}
                             className="block text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400"
                           >
@@ -421,7 +421,7 @@ export default function Navbar() {
                               {sub.children.map((child) => (
                                 <Link
                                   key={child.slug}
-                                  href={child.href || `/categories/${child.slug}`}
+                                  href={child.href || `/${child.slug}`}
                                   onClick={() => setIsMobileMenuOpen(false)}
                                   className="block text-[11px] text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400"
                                 >

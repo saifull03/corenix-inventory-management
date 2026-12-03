@@ -917,7 +917,7 @@ export default function UpsCalculatorPage() {
                 {/* Action buttons: Print Quotation, Share, View Store */}
                 <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-2.5">
                   <Link
-                    href="/categories/ups"
+                    href="/ups"
                     className="w-full py-3.5 rounded-2xl bg-sky-600 hover:bg-sky-500 text-force-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md"
                   >
                     <span>Browse Compatible UPS in Stock</span>
@@ -1329,7 +1329,7 @@ export default function UpsCalculatorPage() {
                 </div>
 
                 <Link
-                  href="/categories/ups"
+                  href="/ups"
                   className="w-full py-3.5 rounded-2xl bg-sky-600 hover:bg-sky-500 text-force-white font-bold text-xs flex items-center justify-center gap-2 transition-all mt-4 shadow-sm"
                 >
                   <span>Explore UPS Products</span>

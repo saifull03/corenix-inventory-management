@@ -24,7 +24,7 @@ export async function GET() {
     const seoPages = await query<any[]>(`SELECT slug, created_at FROM seo_landing_pages WHERE is_published = 1`);
 
     for (const c of categories || []) {
-      urls.push(`<url><loc>${baseUrl}/categories/${c.slug}</loc>${c.updated_at ? `<lastmod>${new Date(c.updated_at).toISOString()}</lastmod>` : ''}<priority>0.85</priority><changefreq>daily</changefreq></url>`);
+      urls.push(`<url><loc>${baseUrl}/${c.slug}</loc>${c.updated_at ? `<lastmod>${new Date(c.updated_at).toISOString()}</lastmod>` : ''}<priority>0.85</priority><changefreq>daily</changefreq></url>`);
     }
 
     for (const b of brands || []) {

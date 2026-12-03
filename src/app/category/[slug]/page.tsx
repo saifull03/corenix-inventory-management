@@ -5,7 +5,7 @@ interface Props {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-// Category URLs moved from /category/<slug> to /categories/<slug>.
+// Category URLs moved from /category/<slug> to /<slug>.
 // Old links permanently redirect, keeping any filters (?brand=, ?sort=, …).
 export default async function OldCategoryUrlRedirect({ params, searchParams }: Props) {
   const { slug } = await params;
@@ -16,5 +16,5 @@ export default async function OldCategoryUrlRedirect({ params, searchParams }: P
     else if (v !== undefined) qs.set(k, v);
   });
   const q = qs.toString();
-  permanentRedirect(`/categories/${slug}${q ? `?${q}` : ''}`);
+  permanentRedirect(`/${slug}${q ? `?${q}` : ''}`);
 }

@@ -12,9 +12,11 @@ import { getSiteName } from '@/lib/site-settings';
 import { permanentRedirect } from 'next/navigation';
 import { getRedirectTarget } from '@/lib/redirects';
 import ProductDetailPage, { productMetadata } from '@/components/products/ProductDetail';
+import CategoryDetailPage, { categoryMetadata } from '@/components/categories/CategoryDetail';
 
 interface Props {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ [key: string]: string | undefined }>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -27,6 +29,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     [slug]
   );
   if (product) return productMetadata({ params });
+
+  // Categories also live at the root (/<slug>) — checked second.
+  const category = await queryOne<any>(
+    `SELECT id FROM categories WHERE slug = ? AND is_active = 1`,
+    [slug]
+  );
+  if (category) return categoryMetadata({ params });
 
   // Check SEO landing pages
   const seoPage = await queryOne<SeoLandingPage>(
@@ -63,7 +72,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `Page Not Found | ${siteName}` };
 }
 
-export default async function DynamicSlugPage({ params }: Props) {
+export default async function DynamicSlugPage({ params, searchParams }: Props) {
   const siteName = await getSiteName();
   const { slug } = await params;
 
@@ -74,6 +83,15 @@ export default async function DynamicSlugPage({ params }: Props) {
   );
   if (product) {
     return <ProductDetailPage params={params} />;
+  }
+
+  // 0b. Category page (categories are served from the root: /<slug>)
+  const category = await queryOne<any>(
+    `SELECT id FROM categories WHERE slug = ? AND is_active = 1`,
+    [slug]
+  );
+  if (category) {
+    return <CategoryDetailPage params={params} searchParams={searchParams} />;
   }
 
   // 1. Try SEO Landing Page

@@ -154,7 +154,7 @@ export default async function HomePage() {
               {categories.map((cat) => (
               <Link
                 key={cat.id}
-                href={cat.link_url || `/categories/${cat.slug}`}
+                href={cat.link_url || `/${cat.slug}`}
                 className="group flex min-w-0 flex-col items-center text-center transition-transform duration-200 hover:-translate-y-1"
               >
                 <div className="mb-3 flex h-20 w-full items-center justify-center">
@@ -217,7 +217,7 @@ export default async function HomePage() {
         <section className="py-8 max-w-7xl mx-auto px-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Link
-              href={beforeLaptopBanners[0]?.link_url || '/categories/graphics-card'}
+              href={beforeLaptopBanners[0]?.link_url || '/graphics-card'}
               className="block overflow-hidden rounded-2xl sm:rounded-3xl shadow-sm hover:shadow-lg transition-all duration-300 hover:scale-[1.01] border border-slate-200/70 dark:border-slate-800 bg-slate-100 dark:bg-slate-900"
             >
               <img
@@ -232,7 +232,7 @@ export default async function HomePage() {
             </Link>
 
             <Link
-              href={beforeLaptopBanners[1]?.link_url || '/categories/processor'}
+              href={beforeLaptopBanners[1]?.link_url || '/processor'}
               className="block overflow-hidden rounded-2xl sm:rounded-3xl shadow-sm hover:shadow-lg transition-all duration-300 hover:scale-[1.01] border border-slate-200/70 dark:border-slate-800 bg-slate-100 dark:bg-slate-900"
             >
               <img
@@ -261,7 +261,7 @@ export default async function HomePage() {
                   Gaming &amp; High-Performance Laptops
                 </h2>
               </div>
-              <Link href="/categories/gaming-laptop" className="text-xs font-bold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 flex items-center gap-1">
+              <Link href="/gaming-laptop" className="text-xs font-bold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 flex items-center gap-1">
                 <span>See All Laptops</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
@@ -279,7 +279,7 @@ export default async function HomePage() {
         <section className="py-8 max-w-7xl mx-auto px-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Link
-              href={afterLaptopBanners[0]?.link_url || '/categories/monitors'}
+              href={afterLaptopBanners[0]?.link_url || '/monitors'}
               className="block overflow-hidden rounded-2xl sm:rounded-3xl shadow-sm hover:shadow-lg transition-all duration-300 hover:scale-[1.01] border border-slate-200/70 dark:border-slate-800 bg-slate-100 dark:bg-slate-900"
             >
               <img

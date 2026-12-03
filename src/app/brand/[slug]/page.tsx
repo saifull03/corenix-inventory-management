@@ -180,7 +180,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
             {categories.map((c) => (
               <Link
                 key={c.id}
-                href={`/categories/${c.slug}?brand=${brand.slug}`}
+                href={`/${c.slug}?brand=${brand.slug}`}
                 className="px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 dark:bg-navy-900 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-300 whitespace-nowrap transition-colors shadow-2xs font-medium"
               >
                 {c.name}

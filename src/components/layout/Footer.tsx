@@ -139,16 +139,16 @@ export default function Footer() {
             Hot Hardware Hubs
           </h4>
           <div className="flex flex-wrap gap-1.5 text-xs">
-            <Link href="/categories/graphics-card" className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shadow-2xs font-medium">
+            <Link href="/graphics-card" className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shadow-2xs font-medium">
               RTX 5060
             </Link>
-            <Link href="/categories/laptops" className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shadow-2xs font-medium">
+            <Link href="/laptops" className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shadow-2xs font-medium">
               Gaming Laptop
             </Link>
-            <Link href="/categories/storage" className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shadow-2xs font-medium">
+            <Link href="/storage" className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shadow-2xs font-medium">
               1TB NVMe SSD
             </Link>
-            <Link href="/categories/processor" className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shadow-2xs font-medium">
+            <Link href="/processor" className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shadow-2xs font-medium">
               Core i7 14th Gen
             </Link>
             <Link href="/brand/msi" className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shadow-2xs font-medium">
