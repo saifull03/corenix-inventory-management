@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import Link from 'next/link';
+import { Menu as MenuIcon, X, ChevronDown } from 'lucide-react';
 import { SubCategory } from '@/lib/categories-data';
 import { useMenu } from '@/components/MenuProvider';
 
@@ -101,6 +102,69 @@ export default function CategoryNav() {
     setActiveSubSlug(null);
   };
 
+  // ---- Menu display mode ----
+  // If every category fits on ONE line, show the horizontal bar.
+  // If not, the bar is replaced completely by a left sidebar menu.
+  const barWrapRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const widthsRef = useRef<number[]>([]);
+  const gapRef = useRef<number>(4);
+  const [mode, setMode] = useState<'bar' | 'sidebar'>('bar');
+  const [measured, setMeasured] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [expandedSide, setExpandedSide] = useState<string | null>(null);
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const wrap = barWrapRef.current;
+      const ul = listRef.current;
+      if (!wrap || !ul) return;
+      const items = Array.from(ul.children) as HTMLElement[];
+      if (items.length === 0) return;
+      if (widthsRef.current.length !== items.length) {
+        widthsRef.current = items.map((el) => el.getBoundingClientRect().width);
+        if (items.length > 1) {
+          gapRef.current = Math.max(
+            0,
+            items[1].getBoundingClientRect().left - items[0].getBoundingClientRect().right
+          );
+        }
+      }
+      const total =
+        widthsRef.current.reduce((a, b) => a + b, 0) +
+        gapRef.current * Math.max(0, items.length - 1);
+      const available = wrap.getBoundingClientRect().width;
+      setMode(total <= available ? 'bar' : 'sidebar');
+      setMeasured(true);
+    };
+    measure();
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => measure()).catch(() => {});
+    }
+    const ro = new ResizeObserver(measure);
+    if (barWrapRef.current) ro.observe(barWrapRef.current);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [MEGA_CATEGORIES]);
+
+  // Sidebar: lock body scroll + close on Escape while open
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSidebarOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [sidebarOpen]);
+
   const activeCategory = MEGA_CATEGORIES.find((c) => c.slug === activeCategorySlug);
   const allCurrentSubs = activeCategory
     ? activeCategory.columns
@@ -114,10 +178,31 @@ export default function CategoryNav() {
       className="relative z-40 bg-white dark:bg-navy-950 border-t border-b border-slate-200/90 dark:border-slate-800/90 shadow-[0_1px_2px_rgba(0,0,0,0.03)] hidden lg:block select-none"
       onMouseLeave={handleMouseLeaveNav}
     >
-      <div className="max-w-[1440px] mx-auto px-4">
-        <div className="flex items-center">
-          {/* Top-Level Categories — wraps to a second line when they don't all fit */}
-          <ul className="flex flex-wrap items-center gap-1 xl:gap-2.5 overflow-visible py-1">
+      <div
+        ref={barWrapRef}
+        className="max-w-[1440px] mx-auto px-4"
+        style={measured ? undefined : { overflowX: 'clip' }}
+      >
+        <div className="flex items-center min-h-[45px] relative">
+          {/* Sidebar-mode trigger — sits on the LEFT when the bar can't fit everything */}
+          {mode === 'sidebar' && (
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="flex items-center gap-2 py-1.5 px-3.5 rounded-full text-xs font-bold text-white bg-red-600 hover:bg-red-500 whitespace-nowrap transition-colors flex-shrink-0 cursor-pointer shadow-sm"
+            >
+              <MenuIcon className="w-4 h-4" />
+              <span>All Categories</span>
+            </button>
+          )}
+          {/* Top-Level Categories — shown only when they ALL fit on one line.
+              In sidebar mode the list stays mounted (invisible) purely for measuring. */}
+          <ul
+            ref={listRef}
+            className={`flex items-center gap-1 xl:gap-2.5 py-1 flex-nowrap ${
+              mode === 'sidebar' ? 'absolute invisible pointer-events-none' : ''
+            }`}
+          >
             {MEGA_CATEGORIES.map((cat, idx) => {
               const isActive = activeCategorySlug === cat.slug;
               const isRightSide = idx >= MEGA_CATEGORIES.length - 3;
@@ -289,6 +374,82 @@ export default function CategoryNav() {
 
         </div>
       </div>
+
+      {/* Left sidebar menu — the complete category tree */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-[70]">
+          <div
+            className="absolute inset-0 bg-black/50"
+            onClick={() => setSidebarOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="absolute inset-y-0 left-0 w-[330px] max-w-[88vw] bg-white dark:bg-navy-950 shadow-2xl flex flex-col">
+            <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-200 dark:border-slate-800">
+              <span className="text-sm font-black text-slate-900 dark:text-white">All Categories</span>
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-300 cursor-pointer"
+                aria-label="Close menu"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto py-2">
+              {MEGA_CATEGORIES.map((cat) => {
+                const subs = cat.columns ? cat.columns.flat() : cat.items || [];
+                const expanded = expandedSide === cat.slug;
+                return (
+                  <div key={cat.slug} className="border-b border-slate-100 dark:border-slate-800/60 last:border-0">
+                    <div className="flex items-center">
+                      <Link
+                        href={`/category/${cat.slug}`}
+                        onClick={() => setSidebarOpen(false)}
+                        className="flex-1 px-4 py-2.5 text-[13.5px] font-bold text-slate-800 dark:text-slate-100 hover:text-red-600 dark:hover:text-red-400"
+                      >
+                        {cat.name}
+                      </Link>
+                      {subs.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setExpandedSide(expanded ? null : cat.slug)}
+                          className="p-2 mr-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 cursor-pointer"
+                          aria-label={`Show ${cat.name} subcategories`}
+                        >
+                          <ChevronDown className={`w-4 h-4 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+                        </button>
+                      )}
+                    </div>
+                    {expanded &&
+                      subs.map((sub) => (
+                        <div key={sub.slug} className="pb-1">
+                          <Link
+                            href={`/category/${sub.slug}`}
+                            onClick={() => setSidebarOpen(false)}
+                            className="block pl-7 pr-4 py-1.5 text-[13px] font-semibold text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400"
+                          >
+                            {sub.name}
+                          </Link>
+                          {sub.children &&
+                            sub.children.map((child, ci) => (
+                              <Link
+                                key={`${child.slug}-${ci}`}
+                                href={child.href || `/category/${child.slug}`}
+                                onClick={() => setSidebarOpen(false)}
+                                className="block pl-11 pr-4 py-1 text-xs text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
+                              >
+                                {child.name}
+                              </Link>
+                            ))}
+                        </div>
+                      ))}
+                  </div>
+                );
+              })}
+            </div>
+          </aside>
+        </div>
+      )}
     </nav>
   );
 }
