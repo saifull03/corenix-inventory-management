@@ -76,18 +76,33 @@ export default async function ProductsCataloguePage({ searchParams }: Props) {
 
   const whereClause = conditions.join(' AND ');
 
-  const countRows = await query<any[]>(
-    `SELECT COUNT(*) as total
-     FROM products p
-     JOIN brands b ON p.brand_id = b.id
-     JOIN categories c ON p.category_id = c.id
-     WHERE ${whereClause}`,
-    params
-  );
+  const [countRows, categories, brands] = await Promise.all([
+    query<any[]>(
+      `SELECT COUNT(*) as total
+       FROM products p
+       JOIN brands b ON p.brand_id = b.id
+       JOIN categories c ON p.category_id = c.id
+       WHERE ${whereClause}`,
+      params
+    ),
+    // Sidebar: only categories that actually hold products (plus their parents),
+    // not all 1,119 rows — keeps the page light.
+    query<Category[]>(
+      `SELECT id, name, slug FROM categories
+       WHERE is_active = 1 AND (
+         id IN (SELECT DISTINCT category_id FROM products WHERE status = 'published')
+         OR id IN (SELECT DISTINCT parent_id FROM categories WHERE parent_id IS NOT NULL AND id IN (SELECT DISTINCT category_id FROM products WHERE status = 'published'))
+         OR parent_id IS NULL
+       )
+       ORDER BY order_index ASC`
+    ),
+    query<Brand[]>(
+      `SELECT id, name, slug FROM brands WHERE is_active = 1 AND id IN (SELECT DISTINCT brand_id FROM products WHERE status = 'published') ORDER BY name ASC`
+    ),
+  ]);
   const totalProducts = Number(countRows[0]?.total || 0);
   const totalPages = Math.max(1, Math.ceil(totalProducts / PAGE_SIZE));
   const currentPage = Math.min(pageParam, totalPages);
-
   const products = await query<Product[]>(
     `SELECT p.*,
             b.name as brand_name, b.slug as brand_slug,
@@ -102,22 +117,6 @@ export default async function ProductsCataloguePage({ searchParams }: Props) {
      ORDER BY ${orderBy}
      LIMIT ? OFFSET ?`,
     [...params, PAGE_SIZE, (currentPage - 1) * PAGE_SIZE]
-  );
-
-  // Sidebar: only categories that actually hold products (plus their parents),
-  // not all 1,119 rows — keeps the page light.
-  const categories = await query<Category[]>(
-    `SELECT id, name, slug FROM categories
-     WHERE is_active = 1 AND (
-       id IN (SELECT DISTINCT category_id FROM products WHERE status = 'published')
-       OR id IN (SELECT DISTINCT parent_id FROM categories WHERE parent_id IS NOT NULL AND id IN (SELECT DISTINCT category_id FROM products WHERE status = 'published'))
-       OR parent_id IS NULL
-     )
-     ORDER BY order_index ASC`
-  );
-
-  const brands = await query<Brand[]>(
-    `SELECT id, name, slug FROM brands WHERE is_active = 1 AND id IN (SELECT DISTINCT brand_id FROM products WHERE status = 'published') ORDER BY name ASC`
   );
 
   const buildHref = (overrides: Record<string, string | null>) => {

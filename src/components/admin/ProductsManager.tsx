@@ -114,6 +114,8 @@ export default function ProductsManager({ initialProducts }: Props) {
     setProducts(initialProducts);
   }, [initialProducts]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [listPage, setListPage] = useState(1);
+  const LIST_PAGE_SIZE = 48;
   const [searchField, setSearchField] = useState<SearchFieldFilter>('all');
   const [highlightFilter, setHighlightFilter] = useState<HighlightFilter>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
@@ -334,6 +336,12 @@ export default function ProductsManager({ initialProducts }: Props) {
       }
     });
   }, [products, searchQuery, searchField, highlightFilter, categoryFilter, brandFilter, stockFilter]);
+
+  useEffect(() => { setListPage(1); }, [searchQuery, searchField, highlightFilter, categoryFilter, brandFilter, stockFilter]);
+
+  const totalListPages = Math.max(1, Math.ceil(filteredProducts.length / LIST_PAGE_SIZE));
+  const safeListPage = Math.min(listPage, totalListPages);
+  const pagedProducts = filteredProducts.slice((safeListPage - 1) * LIST_PAGE_SIZE, safeListPage * LIST_PAGE_SIZE);
 
   // ── Bulk multi-select helpers ──
   const allFilteredSelected =
@@ -1080,8 +1088,8 @@ export default function ProductsManager({ initialProducts }: Props) {
 
           {/* Results Counter */}
           <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-            Showing <strong className="text-slate-900 dark:text-white">{filteredProducts.length}</strong> of{' '}
-            <strong className="text-slate-700 dark:text-slate-200">{products.length}</strong> products
+            Showing <strong className="text-slate-900 dark:text-white">{filteredProducts.length === 0 ? 0 : (safeListPage - 1) * LIST_PAGE_SIZE + 1}–{(safeListPage - 1) * LIST_PAGE_SIZE + pagedProducts.length}</strong> of{' '}
+            <strong className="text-slate-700 dark:text-slate-200">{filteredProducts.length}</strong> products
           </div>
         </div>
       </div>
@@ -1209,7 +1217,7 @@ export default function ProductsManager({ initialProducts }: Props) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {filteredProducts.map((p, idx) => {
+                {pagedProducts.map((p, idx) => {
                   const margin =
                     p.selling_price > 0
                       ? (((p.selling_price - p.purchase_cost) / p.selling_price) * 100).toFixed(1)
@@ -1465,6 +1473,23 @@ export default function ProductsManager({ initialProducts }: Props) {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {/* Pagination — 48 products per page */}
+        {totalListPages > 1 && (
+          <div className="flex items-center justify-center gap-1.5 flex-wrap pt-1">
+            {safeListPage > 1 && (
+              <button type="button" onClick={() => setListPage(safeListPage - 1)} className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300">← Prev</button>
+            )}
+            {Array.from({ length: totalListPages }, (_, i) => i + 1).filter((n) => n === 1 || n === totalListPages || Math.abs(n - safeListPage) <= 2).reduce<Array<number | '…'>>((acc, n, i, arr) => { if (i > 0 && n - (arr[i - 1] as number) > 1) acc.push('…'); acc.push(n); return acc; }, []).map((n, i) => n === '…' ? (
+              <span key={`agap-${i}`} className="px-2 text-slate-400 text-xs">…</span>
+            ) : (
+              <button key={n} type="button" onClick={() => setListPage(n as number)} className={`px-3.5 py-2 rounded-lg text-xs font-semibold ${n === safeListPage ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300'}`}>{n}</button>
+            ))}
+            {safeListPage < totalListPages && (
+              <button type="button" onClick={() => setListPage(safeListPage + 1)} className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300">Next →</button>
+            )}
           </div>
         )}
       </div>
