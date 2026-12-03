@@ -214,7 +214,7 @@ export default async function ProductDetailPage({ params }: Props) {
         '@type': 'Product',
         name: product.name,
         ...(product.primary_image ? { image: [absoluteUrl(product.primary_image)] } : {}),
-        description: (product as any).overview || product.name,
+        description: ((product as any).overview ? String((product as any).overview).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) : '') || product.name,
         sku: product.sku,
         ...(product.model ? { mpn: product.model } : {}),
         brand: {
@@ -423,16 +423,23 @@ export default async function ProductDetailPage({ params }: Props) {
           {/* Left + Center rich content */}
           <div className="lg:col-span-2 space-y-6">
 
-            {/* Overview */}
+            {/* Overview / Description */}
             {(product as any).overview && (
               <div className="bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
                 <h2 className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2 mb-4">
                   <Layers className="w-5 h-5 text-[#2340D0] dark:text-[#4F6BEA]" />
-                  Product Overview
+                  Product Description
                 </h2>
-                <div className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
-                  {(product as any).overview}
-                </div>
+                {/<[a-z][\s\S]*>/i.test((product as any).overview) ? (
+                  <div
+                    className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed [&_h2]:text-base [&_h2]:font-semibold [&_h2]:text-slate-900 [&_h2]:dark:text-white [&_h2]:mt-4 [&_h2]:mb-2 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-slate-900 [&_h3]:dark:text-white [&_h3]:mt-4 [&_h3]:mb-2 [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:mb-3 [&_li]:mb-1 [&_table]:w-full [&_td]:border [&_td]:border-slate-200 [&_td]:dark:border-slate-700 [&_td]:px-2 [&_td]:py-1.5 [&_a]:text-[#2340D0] [&_a]:underline"
+                    dangerouslySetInnerHTML={{ __html: (product as any).overview }}
+                  />
+                ) : (
+                  <div className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+                    {(product as any).overview}
+                  </div>
+                )}
               </div>
             )}
 
