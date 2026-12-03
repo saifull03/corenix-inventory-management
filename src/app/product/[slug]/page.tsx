@@ -355,64 +355,6 @@ export default async function ProductDetailPage({ params }: Props) {
               {/* Action buttons (Wishlist / Cart / Buy / contact) — under Key Features */}
               <ProductActionButtons product={product} />
 
-              {/* Meta Info Grid: Condition, SKU, Booking, Points */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                {[
-                  {
-                    icon: <ShieldCheck className="w-4 h-4 text-sky-500" />,
-                    label: 'CONDITION',
-                    value: product.stock_status === 'Out Of Stock' ? 'Unavailable'
-                      : product.stock_status === 'Pre-Order' ? 'Pre-order'
-                      : 'Available',
-                    color: product.stock_status === 'Out Of Stock' ? 'text-rose-500' : product.stock_status === 'Pre-Order' ? 'text-purple-500' : 'text-emerald-600 dark:text-emerald-400',
-                  },
-                  {
-                    icon: <Package className="w-4 h-4 text-slate-400" />,
-                    label: 'SKU',
-                    value: product.sku,
-                    color: 'text-slate-700 dark:text-slate-300',
-                  },
-                  {
-                    icon: <CreditCard className="w-4 h-4 text-amber-500" />,
-                    label: 'BOOKING',
-                    value: currentPrice > 0 ? Math.round(currentPrice * 0.1).toLocaleString() : '—',
-                    color: 'text-slate-700 dark:text-slate-300',
-                  },
-                  {
-                    icon: <Star className="w-4 h-4 text-amber-400 fill-amber-400" />,
-                    label: 'POINTS',
-                    value: Math.round(currentPrice / 400).toString(),
-                    color: 'text-amber-600 dark:text-amber-400',
-                  },
-                ].map((meta) => (
-                  <div
-                    key={meta.label}
-                    className="flex flex-col items-center gap-1 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F3F5F8] dark:bg-slate-800/40 text-center"
-                  >
-                    {meta.icon}
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">{meta.label}</span>
-                    <span className={`font-semibold truncate max-w-full ${meta.color}`}>{meta.value}</span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Rating Row */}
-              <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
-                <div className="flex items-center gap-0.5 text-amber-400">
-                  {[1,2,3,4,5].map((s) => (
-                    <Star key={s} className={`w-3.5 h-3.5 ${Number(product.rating_avg || 4.5) >= s ? 'fill-current text-amber-400' : 'text-slate-300 dark:text-slate-600'}`} />
-                  ))}
-                </div>
-                <span className="font-semibold text-slate-700 dark:text-slate-200">
-                  {Number(product.rating_avg || 4.5).toFixed(1)}
-                </span>
-                <span>({product.rating_count || 0} reviews)</span>
-                <span className="text-slate-300 dark:text-slate-700">|</span>
-                <span className={`font-medium ${totalAvailableStock > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
-                  {totalAvailableStock > 0 ? `${totalAvailableStock} in stock` : product.stock_status || 'Check availability'}
-                </span>
-              </div>
-
             </div>{/* /right */}
           </div>
           </ProductVariantProvider>
