@@ -377,14 +377,6 @@ export default function Navbar() {
             <CreditCard className="w-4 h-4 text-purple-600 dark:text-purple-400" />
           </Link>
 
-          <Link
-            href="/offers"
-            onClick={() => setIsMobileMenuOpen(false)}
-            className="flex items-center justify-between p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 font-bold text-sm"
-          >
-            <span>Hot Deals & Special Offers</span>
-            <span className="text-xs px-2 py-0.5 rounded bg-amber-200 dark:bg-amber-900 font-black">SAVE</span>
-          </Link>
 
           {/* Categories Accordion */}
           <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-slate-800">

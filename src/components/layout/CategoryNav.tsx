@@ -287,13 +287,6 @@ export default function CategoryNav() {
             })}
           </ul>
 
-          {/* Quick link highlight: Offers on the right */}
-          <Link
-            href="/offers"
-            className="flex items-center gap-1.5 py-1 px-3 rounded-full text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/40 border border-amber-200/80 dark:border-amber-800/80 whitespace-nowrap transition-colors flex-shrink-0 ml-3"
-          >
-            <span>OFFERS</span>
-          </Link>
         </div>
       </div>
     </nav>
