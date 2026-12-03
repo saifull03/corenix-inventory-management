@@ -314,7 +314,15 @@ export default async function ProductDetailPage({ params }: Props) {
               <ProductPriceWithOptions
                 sellingPrice={regularPrice}
                 discountPrice={product.discount_price ?? null}
-                stockStatus={product.stock_status || ''}
+                stockStatus={
+                  product.stock_status === 'Call for Price'
+                    ? 'Call for Price'
+                    : product.stock_status === 'Pre-Order'
+                      ? 'Pre-Order'
+                      : totalAvailableStock > 0
+                        ? 'In Stock'
+                        : 'Out of Stock'
+                }
                 model={product.model}
                 sku={product.sku}
               />

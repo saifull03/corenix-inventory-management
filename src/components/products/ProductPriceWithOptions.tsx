@@ -32,6 +32,7 @@ export default function ProductPriceWithOptions({ sellingPrice, discountPrice, s
   const adjustment = variant?.totalAdjustment ?? 0;
   const currentPrice = Math.max(0, basePrice + adjustment);
   const isCallForPrice = stockStatus === 'Call for Price';
+  const isOutOfStock = stockStatus === 'Out of Stock';
 
   return (
     <div className="flex flex-col gap-4">
@@ -39,6 +40,8 @@ export default function ProductPriceWithOptions({ sellingPrice, discountPrice, s
       <div className="flex items-center gap-3 flex-wrap">
         {isCallForPrice ? (
           <span className="text-2xl font-bold text-[#2340D0] dark:text-[#4F6BEA]">Call for Price</span>
+        ) : isOutOfStock ? (
+          <span className="text-2xl font-bold text-rose-500">Out of Stock</span>
         ) : (
           <>
             <span className="text-3xl font-bold text-slate-900 dark:text-white tracking-tight font-mono">
