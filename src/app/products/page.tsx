@@ -40,7 +40,7 @@ export default async function ProductsCataloguePage({ searchParams }: Props) {
   const brandFilter = sParams.brand;
   const sortBy = sParams.sort || 'featured';
   const searchQuery = (sParams.q || '').trim();
-  const PAGE_SIZE = 48;
+  const PAGE_SIZE = 18;
   const pageParam = Math.max(1, Number(sParams.page) || 1);
 
   const conditions: string[] = ['p.status = \'published\''];

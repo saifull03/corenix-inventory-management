@@ -345,7 +345,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       if (sel.length) facetSelections.set(g.key, sel);
     }
   });
-  const PAGE_SIZE = 48;
+  const PAGE_SIZE = 18;
   const pageParam = Math.max(1, Number(sParams.page) || 1);
   const hasActiveFilters = selectedBrands.length > 0 || minParam !== null || maxParam !== null || stockOnly || availabilitySel.length > 0 || facetSelections.size > 0;
 
