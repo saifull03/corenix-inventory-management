@@ -9,12 +9,11 @@ import ProductDetailActions from '@/components/products/ProductDetailActions';
 import ProductActionButtons from '@/components/products/ProductActionButtons';
 import { ProductVariantProvider } from '@/components/products/ProductVariantContext';
 import ProductPriceWithOptions from '@/components/products/ProductPriceWithOptions';
-import { getProductOptions } from '@/lib/product-options';
 import ProductReviews from '@/components/products/ProductReviews';
-import { getApprovedReviews, getReviewSummary } from '@/lib/reviews';
 import { SITE_URL, absoluteUrl } from '@/lib/site';
 import { getSiteName } from '@/lib/site-settings';
 import { query, queryOne } from '@/lib/db';
+import { getProductPageData, getProductMeta } from '@/lib/storefront-data';
 import { Product, ProductSpecification, ProductInventory } from '@/lib/types';
 import {
   ShieldCheck,
@@ -39,16 +38,7 @@ interface Props {
 export async function productMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const siteName = await getSiteName();
-  const product = await queryOne<any>(
-    `SELECT p.name, p.slug, b.name as brand_name,
-            ps.meta_title, ps.meta_desc, ps.canonical_url, ps.og_title, ps.og_desc, ps.og_image,
-            (SELECT pi.image_url FROM product_images pi WHERE pi.product_id = p.id AND pi.is_primary = 1 LIMIT 1) as primary_image
-     FROM products p
-     JOIN brands b ON p.brand_id = b.id
-     LEFT JOIN product_seo ps ON p.id = ps.product_id
-     WHERE p.slug = ? AND p.status = 'published'`,
-    [slug]
-  );
+  const product = await getProductMeta(slug);
 
   if (!product) {
     return { title: `Product Not Found | ${siteName}` };
@@ -85,25 +75,11 @@ export default async function ProductDetailPage({ params }: Props) {
   const { slug } = await params;
   const siteName = await getSiteName();
 
-  // 1. Fetch main product
-  const product = await queryOne<Product>(
-    `SELECT p.*,
-            b.name as brand_name, b.slug as brand_slug,
-            c.name as category_name, c.slug as category_slug,
-            pd.overview, pd.key_features_json, pd.what_in_box, pd.warranty_info, pd.faq_json,
-            pi.image_url as primary_image
-     FROM products p
-     JOIN brands b ON p.brand_id = b.id
-     JOIN categories c ON p.category_id = c.id
-     LEFT JOIN product_descriptions pd ON p.id = pd.product_id
-     LEFT JOIN product_images pi ON p.id = pi.product_id AND pi.is_primary = 1
-     WHERE p.slug = ? AND p.status = 'published'`,
-    [slug]
-  );
+  // All product data comes from a 120-second server cache
+  // (lib/storefront-data) — repeat visits skip the database entirely.
+  const data = await getProductPageData(slug);
 
-  // 1b. All product images (for gallery thumbnails)
-  
-  if (!product) {
+  if (!data) {
     // Deleted / archived products can leave a redirect behind so their old
     // URL sends visitors to a chosen page instead of a 404.
     const redirectTarget = await getRedirectTarget(slug);
@@ -113,49 +89,7 @@ export default async function ProductDetailPage({ params }: Props) {
     notFound();
   }
 
-  // 2. Fetch specifications dynamically
-  const [allImages, specs, inventory, productOptions, reviewSummary, approvedReviews, rawRelated] = await Promise.all([
-    query<Array<{ image_url: string; alt_text?: string; is_primary: boolean }>>(
-    `SELECT image_url, alt_text, is_primary FROM product_images WHERE product_id = ? ORDER BY is_primary DESC, id ASC`,
-    [product.id]
-  ),
-    query<ProductSpecification[]>(
-      `SELECT ps.id, ps.attribute_id, ps.attribute_value, ps.custom_label,
-              a.name as attribute_name, a.code as attribute_code,
-              ag.name as group_name
-       FROM product_specifications ps
-       JOIN attributes a ON ps.attribute_id = a.id
-       LEFT JOIN attribute_groups ag ON a.group_id = ag.id
-       WHERE ps.product_id = ?
-       ORDER BY ag.order_index ASC, ps.order_index ASC`,
-      [product.id]
-    ),
-    query<ProductInventory[]>(
-      `SELECT inv.branch_id, b.name as branch_name, b.code as branch_code,
-              inv.quantity, inv.reserved_qty, inv.rma_qty
-       FROM inventory inv
-       JOIN branches b ON inv.branch_id = b.id
-       WHERE inv.product_id = ?
-       ORDER BY b.type = 'shop' DESC, b.name ASC`,
-      [product.id]
-    ),
-    getProductOptions(product.id).catch(() => []),
-    getReviewSummary(product.id).catch(() => ({ count: 0, average: 0 })),
-    getApprovedReviews(product.id).catch(() => []),
-    query<Product[]>(
-      `SELECT p.*,
-              b.name as brand_name, b.slug as brand_slug,
-              c.name as category_name, c.slug as category_slug,
-              (SELECT image_url FROM product_images WHERE product_id = p.id AND is_primary = 1 LIMIT 1) as primary_image,
-              (SELECT SUM(quantity - reserved_qty) FROM inventory WHERE product_id = p.id) as total_stock
-       FROM products p
-       JOIN brands b ON p.brand_id = b.id
-       JOIN categories c ON p.category_id = c.id
-       WHERE p.category_id = ? AND p.id != ? AND p.status = 'published'
-       LIMIT 4`,
-      [product.category_id, product.id]
-    ),
-  ]);
+  const { product, allImages, specs, inventory, productOptions, reviewSummary, approvedReviews, rawRelated } = data;
 
   const relatedMap = new Map<number, Product>();
   rawRelated.forEach((item) => {
