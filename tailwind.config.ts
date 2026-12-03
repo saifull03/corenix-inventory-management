@@ -133,17 +133,17 @@ const config: Config = {
         },
         // Brand palette aligned with interface kit primary
         brand: {
-          50: '#f0f3ef',
-          100: '#dce5dd',
-          200: '#c4d2c6',
-          300: '#aebfae',
-          400: '#9baa9d',
-          500: '#6d7f76',
-          600: '#596a62',
-          700: '#46564f',
-          800: '#303d36',
-          900: '#202923',
-          DEFAULT: '#6d7f76',
+          50: '#eff6ff',
+          100: '#dbeafe',
+          200: '#bfdbfe',
+          300: '#93c5fd',
+          400: '#60a5fa',
+          500: '#3b82f6',
+          600: '#2563eb',
+          700: '#1d4ed8',
+          800: '#1e40af',
+          900: '#1e3a8a',
+          DEFAULT: '#2563eb',
         },
         // Night Blue theme surfaces from kit
         navy: {
@@ -153,12 +153,12 @@ const config: Config = {
           950: '#0E1426',
         },
         accent: {
-          blue: '#6d7f76',
-          purple: '#897a68',
-          amber: '#a27b48',
-          orange: '#87643b',
-          rose: '#9b5b4e',
-          emerald: '#5f7b67',
+          blue: '#2563eb',
+          purple: '#7c3aed',
+          amber: '#d97706',
+          orange: '#ea580c',
+          rose: '#e11d48',
+          emerald: '#059669',
         }
       },
       fontFamily: {

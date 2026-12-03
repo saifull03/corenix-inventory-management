@@ -144,7 +144,7 @@ export default async function HomePage() {
                 Featured Categories
               </h2>
             </div>
-            <Link href="/products" className="text-xs font-bold text-slate-500 hover:text-sky-600 dark:text-slate-400 dark:hover:text-brand-400 flex items-center gap-1">
+            <Link href="/products" className="text-xs font-bold text-slate-600 hover:text-white bg-white hover:bg-blue-600 border border-slate-200 hover:border-blue-600 rounded-full px-3.5 py-1.5 shadow-sm transition-all dark:text-slate-300 dark:bg-navy-900 dark:border-slate-700 dark:hover:bg-brand-600 dark:hover:border-brand-600 flex items-center gap-1">
               <span>View All Categories</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
@@ -155,7 +155,7 @@ export default async function HomePage() {
               <Link
                 key={cat.id}
                 href={cat.link_url || `/${cat.slug}`}
-                className="group flex min-w-0 flex-col items-center text-center transition-transform duration-200 hover:-translate-y-1"
+                className="group flex min-w-0 flex-col items-center rounded-2xl border border-slate-200/70 bg-white px-2 py-4 text-center shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 hover:-translate-y-1 hover:border-blue-300 hover:shadow-[0_10px_24px_rgba(37,99,235,0.12)] dark:border-slate-800 dark:bg-navy-900 dark:hover:border-brand-500/50"
               >
                 <div className="mb-3 flex h-20 w-full items-center justify-center">
                   {cat.image ? (
@@ -188,7 +188,7 @@ export default async function HomePage() {
         </section>
 
         {/* 1. FEATURED PRODUCTS GRID: TRENDING PRODUCTS & HOT DEALS */}
-        <section className="py-16 bg-white/70 dark:bg-navy-900/40 border-y border-slate-200/80 dark:border-slate-800/80">
+        <section className="py-16 bg-gradient-to-b from-blue-50/90 via-white to-white dark:from-navy-900/60 dark:via-navy-900/40 dark:to-navy-900/40 border-y border-slate-200/80 dark:border-slate-800/80">
           <div className="max-w-7xl mx-auto px-4">
             <div className="flex items-end justify-between mb-8">
               <div>
@@ -199,7 +199,7 @@ export default async function HomePage() {
                   Trending Products &amp; Hot Deals
                 </h2>
               </div>
-              <Link href="/products" className="text-xs font-bold text-slate-500 hover:text-sky-600 dark:text-slate-400 dark:hover:text-brand-400 flex items-center gap-1">
+              <Link href="/products" className="text-xs font-bold text-slate-600 hover:text-white bg-white hover:bg-blue-600 border border-slate-200 hover:border-blue-600 rounded-full px-3.5 py-1.5 shadow-sm transition-all dark:text-slate-300 dark:bg-navy-900 dark:border-slate-700 dark:hover:bg-brand-600 dark:hover:border-brand-600 flex items-center gap-1">
                 <span>See All Hardware</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
@@ -261,7 +261,7 @@ export default async function HomePage() {
                   Gaming &amp; High-Performance Laptops
                 </h2>
               </div>
-              <Link href="/gaming-laptop" className="text-xs font-bold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 flex items-center gap-1">
+              <Link href="/gaming-laptop" className="text-xs font-bold text-slate-600 hover:text-white bg-white hover:bg-rose-600 border border-slate-200 hover:border-rose-600 rounded-full px-3.5 py-1.5 shadow-sm transition-all dark:text-slate-300 dark:bg-navy-900 dark:border-slate-700 dark:hover:bg-rose-600 dark:hover:border-rose-600 flex items-center gap-1">
                 <span>See All Laptops</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
@@ -323,7 +323,7 @@ export default async function HomePage() {
                   Gaming Peripherals &amp; Accessories
                 </h2>
               </div>
-              <Link href="/products" className="text-xs font-bold text-slate-500 hover:text-sky-600 dark:text-slate-400 dark:hover:text-brand-400 flex items-center gap-1">
+              <Link href="/products" className="text-xs font-bold text-slate-600 hover:text-white bg-white hover:bg-blue-600 border border-slate-200 hover:border-blue-600 rounded-full px-3.5 py-1.5 shadow-sm transition-all dark:text-slate-300 dark:bg-navy-900 dark:border-slate-700 dark:hover:bg-brand-600 dark:hover:border-brand-600 flex items-center gap-1">
                 <span>See All Accessories</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>

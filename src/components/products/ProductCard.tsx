@@ -83,7 +83,7 @@ export default function ProductCard({ product }: ProductCardProps) {
   return (
     <article
       style={{ fontFamily: "'Inter', 'Interfallback', sans-serif" }}
-      className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl sm:rounded-[20px] border border-slate-200/90 bg-white font-['Inter',_'Interfallback',_sans-serif] shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_10px_24px_rgba(15,23,42,0.08)] dark:border-slate-800 dark:bg-slate-900 dark:shadow-[0_2px_10px_rgba(0,0,0,0.2)] dark:hover:border-slate-700 dark:hover:shadow-[0_10px_24px_rgba(0,0,0,0.35)]"
+      className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl sm:rounded-[20px] border border-slate-200/90 bg-white font-['Inter',_'Interfallback',_sans-serif] shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-blue-300 hover:shadow-[0_14px_30px_rgba(37,99,235,0.13)] dark:border-slate-800 dark:bg-slate-900 dark:shadow-[0_2px_10px_rgba(0,0,0,0.2)] dark:hover:border-brand-500/60 dark:hover:shadow-[0_14px_30px_rgba(0,0,0,0.4)]"
     >
       {/* 0% EMI Badge */}
       {isEmiEligible && (
@@ -125,7 +125,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       </div>
 
       {/* Product Image Area - Uniform fixed height for all cards */}
-      <div className="relative flex h-52 sm:h-60 w-full shrink-0 items-center justify-center overflow-hidden bg-white p-4 sm:p-5 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800/80">
+      <div className="relative flex h-52 sm:h-60 w-full shrink-0 items-center justify-center overflow-hidden bg-[#f8fafc] p-4 sm:p-5 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800/80">
         <Link
           href={`/${product.slug}`}
           className="flex h-full w-full items-center justify-center"
@@ -147,6 +147,11 @@ export default function ProductCard({ product }: ProductCardProps) {
 
       {/* Product Information - Evenly distributed flex layout */}
       <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
+        {product.brand_name && (
+          <div className="mb-1 text-[11px] font-bold uppercase tracking-[0.08em] text-blue-600 dark:text-brand-400">
+            {product.brand_name}
+          </div>
+        )}
         {/* Title: Fixed 2-line box so titles always occupy the exact same vertical space */}
         <div className="h-11 sm:h-12 overflow-hidden mb-2">
           <div className="line-clamp-2 text-sm sm:text-base font-semibold leading-snug text-slate-900 dark:text-white">
@@ -171,7 +176,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           ) : (
             <div className="flex flex-col items-start gap-1 w-full">
               {/* Main Price */}
-              <div className="text-xl sm:text-[22px] font-bold tracking-tight text-slate-900 dark:text-white">
+              <div className="text-xl sm:text-[22px] font-extrabold tracking-tight text-blue-700 dark:text-brand-300">
                 ৳{currentPrice.toLocaleString('en-US')}
               </div>
 
@@ -184,6 +189,9 @@ export default function ProductCard({ product }: ProductCardProps) {
                     </span>
                     <span className="inline-flex items-center rounded-full bg-[#dcfce7] px-2.5 py-0.5 text-xs font-semibold text-[#16a34a] dark:bg-emerald-950/70 dark:text-emerald-400">
                       ৳ {savingsAmount.toLocaleString('en-US')} OFF
+                    </span>
+                    <span className="inline-flex items-center rounded-full bg-[#EE5F12] px-2.5 py-0.5 text-xs font-bold text-white">
+                      -{Math.round((savingsAmount / regularPrice) * 100)}%
                     </span>
                   </div>
                 ) : null}
