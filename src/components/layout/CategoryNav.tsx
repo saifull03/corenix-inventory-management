@@ -43,7 +43,7 @@ function BrandFlyout({
         {sub.children.map((child, childIdx) => (
           <Link
             key={`${child.slug}-${childIdx}`}
-            href={child.href || `/${sub.slug}?brand=${child.slug}`}
+            href={child.href || `/${child.slug}`}
             onClick={onClose}
             className="block px-2.5 py-1.5 rounded-md text-[13px] text-slate-700 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors truncate"
             title={child.name}

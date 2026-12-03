@@ -94,12 +94,13 @@ export default async function BrandPage({ params, searchParams }: Props) {
   );
 
   // 4. Fetch categories containing this brand's products
-  const categories = await query<Category[]>(
-    `SELECT DISTINCT c.id, c.name, c.slug
+  const categories = await query<any[]>(
+    `SELECT DISTINCT c.id, c.name, c.slug,
+            (SELECT bc.slug FROM categories bc WHERE bc.parent_id = c.id AND LOWER(bc.name) = LOWER(?) AND bc.is_active = 1 LIMIT 1) as brand_page_slug
      FROM products p
      JOIN categories c ON p.category_id = c.id
      WHERE p.brand_id = ? AND p.status = 'published'`,
-    [brand.id]
+    [brand.name, brand.id]
   );
 
   const brandJsonLd = {
@@ -180,7 +181,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
             {categories.map((c) => (
               <Link
                 key={c.id}
-                href={`/${c.slug}?brand=${brand.slug}`}
+                href={c.brand_page_slug ? `/${c.brand_page_slug}` : `/${c.slug}`}
                 className="px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 dark:bg-navy-900 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-300 whitespace-nowrap transition-colors shadow-2xs font-medium"
               >
                 {c.name}

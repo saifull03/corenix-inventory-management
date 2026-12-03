@@ -1,5 +1,5 @@
 import React from 'react';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import Link from 'next/link';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
@@ -70,8 +70,33 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     notFound();
   }
 
+  // Brand pages: a level-3 category named after a brand (e.g. "ASUS" under
+  // Workstation Motherboard -> /asus-workstation-motherboard) is that brand's
+  // clean page inside the parent category. Products come from the parent's
+  // tree, forced to the brand — no ?brand= in the address.
+  let treeRootId = category.id;
+  let forcedBrandSlug: string | null = null;
+  let parentCategory: Category | null = null;
+  if (category.parent_id) {
+    const parent = await queryOne<Category>(
+      `SELECT * FROM categories WHERE id = ?`,
+      [category.parent_id]
+    );
+    if (parent && parent.parent_id) {
+      const brandRow = await queryOne<any>(
+        `SELECT id, name, slug FROM brands WHERE LOWER(name) = LOWER(?)`,
+        [category.name]
+      );
+      if (brandRow) {
+        parentCategory = parent;
+        treeRootId = parent.id;
+        forcedBrandSlug = brandRow.slug;
+      }
+    }
+  }
+
   // 2. Build Filters
-  const brandFilter = sParams.brand || '';
+  const brandFilter = forcedBrandSlug ?? (sParams.brand || '');
   const selectedBrands = brandFilter.split(',').map((x: string) => x.trim()).filter(Boolean);
   const sortBy = sParams.sort || 'featured';
   const minParam = Number(sParams.min) > 0 ? Number(sParams.min) : null;
@@ -84,7 +109,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const buildHref = (overrides: Record<string, string | null>) => {
     const params = new URLSearchParams();
     const merged: Record<string, string | undefined> = {
-      brand: brandFilter || undefined,
+      brand: forcedBrandSlug ? undefined : (brandFilter || undefined),
       sort: sortBy !== 'featured' ? sortBy : undefined,
       min: minParam !== null ? String(minParam) : undefined,
       max: maxParam !== null ? String(maxParam) : undefined,
@@ -113,7 +138,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       SELECT id FROM cat_tree
     )`
   ];
-  const queryParams: any[] = [category.id];
+  const queryParams: any[] = [treeRootId];
 
   if (selectedBrands.length > 0) {
     conditions.push(`b.slug IN (${selectedBrands.map(() => '?').join(',')})`);
@@ -179,7 +204,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
        SELECT id FROM cat_tree
      ) AND p.status = \'published\'
      ORDER BY b.name ASC`,
-    [category.id]
+    [treeRootId]
   );
 
   // 4b. Unfiltered price bounds for this category tree (for the price filter)
@@ -195,8 +220,28 @@ export default async function CategoryPage({ params, searchParams }: Props) {
        )
        SELECT id FROM cat_tree
      )`,
-    [category.id]
+    [treeRootId]
   );
+
+  // Clean-URL rule: a lone ?brand=<one> (no other filter active) goes to the
+  // brand's own clean page (/<brand>-<category>) when one exists.
+  if (
+    !forcedBrandSlug &&
+    selectedBrands.length === 1 &&
+    minParam === null && maxParam === null && !stockOnly &&
+    sortBy === 'featured' && pageParam === 1
+  ) {
+    const brandRow = availableBrands.find((b) => b.slug === selectedBrands[0]);
+    if (brandRow) {
+      const child = await queryOne<any>(
+        `SELECT slug FROM categories WHERE parent_id = ? AND LOWER(name) = LOWER(?) AND is_active = 1`,
+        [category.id, brandRow.name]
+      );
+      if (child) {
+        permanentRedirect(`/${child.slug}`);
+      }
+    }
+  }
 
   // 5. Fetch Direct Subcategories
   const subcategories = await query<Category[]>(
@@ -319,8 +364,24 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                 </div>
               )}
 
+              {/* Brand page notice — this page IS one brand inside the parent category */}
+              {forcedBrandSlug && parentCategory && (
+                <div className="space-y-3">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-brand-400">Brand</h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    Showing <strong className="text-slate-700 dark:text-slate-200">{category.name}</strong> only.
+                  </p>
+                  <Link
+                    href={`/${parentCategory.slug}`}
+                    className="inline-flex px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:text-slate-300 text-xs font-semibold transition-colors"
+                  >
+                    View all brands in {parentCategory.name}
+                  </Link>
+                </div>
+              )}
+
               {/* Brands Filter — multi-select */}
-              {availableBrands.length > 0 && (
+              {availableBrands.length > 0 && !forcedBrandSlug && (
                 <div className="space-y-3">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-brand-400">
                     Brand {selectedBrands.length > 0 && <span className="text-slate-400 normal-case font-semibold">({selectedBrands.length} selected)</span>}
@@ -355,7 +416,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                     Price Range
                   </h4>
                   <form method="get" action={`/${category.slug}`} className="space-y-2">
-                    {brandFilter && <input type="hidden" name="brand" value={brandFilter} />}
+                    {brandFilter && !forcedBrandSlug && <input type="hidden" name="brand" value={brandFilter} />}
                     {sortBy !== 'featured' && <input type="hidden" name="sort" value={sortBy} />}
                     {stockOnly && <input type="hidden" name="stock" value="1" />}
                     <div className="flex items-center gap-2">
