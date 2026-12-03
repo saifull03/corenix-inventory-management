@@ -282,6 +282,33 @@ export default function CategoriesManager({ initialCategories }: Props) {
 
   // Top level categories for parent dropdown
   const rootCategories = categories.filter((c) => !c.parent_id);
+  const [togglingMenuId, setTogglingMenuId] = useState<number | null>(null);
+
+  // Show/hide a top-level category in the website's top menu bar.
+  // Saves instantly through the normal category update (menu cache is cleared server-side).
+  const toggleMenuBar = async (cat: CategoryItem) => {
+    const next = !cat.is_featured;
+    setCategories((prev) => prev.map((c) => (c.id === cat.id ? { ...c, is_featured: next } : c)));
+    setTogglingMenuId(cat.id);
+    try {
+      const res = await fetch('/api/categories', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: cat.id, is_featured: next }),
+      });
+      if (!res.ok) throw new Error('update failed');
+      showToast(
+        next
+          ? `"${cat.name}" will now SHOW in the website menu bar.`
+          : `"${cat.name}" is now HIDDEN from the website menu bar.`
+      );
+    } catch {
+      setCategories((prev) => prev.map((c) => (c.id === cat.id ? { ...c, is_featured: cat.is_featured } : c)));
+      showToast(`Could not update "${cat.name}". Please try again.`);
+    } finally {
+      setTogglingMenuId(null);
+    }
+  };
 
   // Filtered categories
   const filteredCategories = categories.filter((c) => {
@@ -460,6 +487,54 @@ export default function CategoriesManager({ initialCategories }: Props) {
           <span>Add New Category</span>
         </button>
       </div>
+
+      {/* Website Menu Bar — show / hide top-level categories */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-navy-900">
+        <div className="mb-2">
+          <h2 className="text-sm font-black text-slate-900 dark:text-white">
+            Website Menu Bar — Show / Hide Categories
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+            Turn a department ON to show it in the top menu bar of your website, OFF to hide it.
+            Changes apply instantly. Hiding a category does not delete anything — its page and
+            products stay live, customers just won't see it in the menu.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mt-4">
+          {[...rootCategories]
+            .sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0) || a.name.localeCompare(b.name))
+            .map((cat) => {
+              const on = Boolean(cat.is_featured);
+              return (
+                <div
+                  key={cat.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 px-3.5 py-2.5"
+                >
+                  <span className={`text-xs font-bold ${on ? 'text-slate-800 dark:text-slate-100' : 'text-slate-400 dark:text-slate-500'}`}>
+                    {cat.name}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={on}
+                    disabled={togglingMenuId === cat.id}
+                    onClick={() => void toggleMenuBar(cat)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
+                      on ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'
+                    }`}
+                    title={on ? `Hide ${cat.name} from the menu bar` : `Show ${cat.name} in the menu bar`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                        on ? 'translate-x-[22px]' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </button>
+                </div>
+              );
+            })}
+        </div>
+      </section>
 
       {/* Featured Categories Order */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-navy-900">
