@@ -1,6 +1,7 @@
 'use client';
 
 import { showToast, confirmDialog } from '@/components/Toast';
+import { useSiteName } from '@/components/SiteNameProvider';
 
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -48,6 +49,7 @@ import { OtherHousePurchase, PartnerHouse, OtherHouseSale } from '@/lib/types';
 import { canManagePurchases, canPurchaseProducts, isStoreManagerOnly } from '@/lib/permissions';
 
 function PurchasesContent() {
+  const siteName = useSiteName();
   const searchParams = useSearchParams();
   const initialTab = searchParams.get('tab') === 'other-house'
     ? 'other-house'
@@ -118,6 +120,15 @@ function PurchasesContent() {
   const [ledgerSearchQuery, setLedgerSearchQuery] = useState<string>('');
   const [ledgerSortOrder, setLedgerSortOrder] = useState<'asc' | 'desc'>('asc');
   const [ledgerData, setLedgerData] = useState<any>(null);
+  // Flat rows + totals for the printed statement (reference format)
+  const ledgerPrintRows: any[] = (ledgerData?.activities && ledgerData.activities.length > 0)
+    ? ledgerData.activities
+    : (ledgerData?.groupedByDay || []).flatMap((g: any) => g.activities || []);
+  const ledgerTotalDebit = ledgerPrintRows.reduce((sum: number, a: any) => sum + Number(a.debit || 0), 0);
+  const ledgerTotalCredit = ledgerPrintRows.reduce((sum: number, a: any) => sum + Number(a.credit || 0), 0);
+  const ledgerClosingBalance = ledgerPrintRows.length > 0
+    ? Number(ledgerPrintRows[ledgerPrintRows.length - 1].running_balance || 0)
+    : Number(ledgerData?.summary?.netBalance ?? 0);
   const [loadingLedger, setLoadingLedger] = useState(false);
   const [ledgerViewMode, setLedgerViewMode] = useState<'summary' | 'daily' | 'transactions'>('daily');
   const [expandedDays, setExpandedDays] = useState<Record<string, boolean>>({});
@@ -4774,233 +4785,109 @@ function PurchasesContent() {
               }
             `}</style>
 
-            {/* 1. REPORT HEADER */}
-            <div className="border-b-2 border-slate-900 pb-2 mb-2 text-center avoid-page-break">
-              <div className="text-base font-black tracking-wider uppercase text-slate-900">
-                CORENIX ENTERPRISE COMPUTING
-              </div>
-              <div className="text-xs font-bold text-slate-800 tracking-normal mt-0.5 uppercase">
-                Two-Way Partner House Ledger & Statement
-              </div>
-              <div className="flex justify-between items-center text-[7pt] text-slate-600 mt-1.5 pt-1 border-t border-slate-300 font-mono">
-                <span>Statement Period: <strong>{ledgerStartDate ? ledgerStartDate : 'Beginning'} — {ledgerEndDate ? ledgerEndDate : 'Present'}</strong></span>
-                <span>Filter: <strong>{ledgerTypeFilter !== 'all' ? ledgerTypeFilter.toUpperCase() : ledgerStatusFilter === 'lend' ? 'Outstanding Due' : ledgerStatusFilter === 'paid' ? 'Paid Only' : 'All Transactions'}</strong></span>
-                <span>Generated: <strong>{new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}</strong></span>
-              </div>
+            {/* 1. REPORT HEADER — company block, reference statement format */}
+            <div className="border-2 border-slate-900 text-center avoid-page-break">
+              <div className="text-[16pt] font-black uppercase tracking-wide text-slate-900 pt-2 leading-none">{siteName}</div>
+              <div className="text-[8pt] text-slate-700 mt-1">Sector 3, Uttara Model Town, Dhaka-1230, Bangladesh</div>
+              <div className="text-[8pt] text-slate-700 pb-1.5">Mobile: +880 9600-267364 | Email: support@corenix.com.bd</div>
+              <div className="border-t border-slate-900 py-1 text-[10pt] font-black uppercase tracking-widest text-slate-900">Partner House Ledger Statement</div>
             </div>
 
-            {/* 2. PARTNER INFORMATION & 3. ACCOUNT SUMMARY TABLES (COMPACT 2-COLUMN) */}
-            <div className="grid grid-cols-2 gap-2 mb-2.5 avoid-page-break">
-              {/* Partner Information Box */}
-              <div className="border border-slate-300 rounded-sm p-2 bg-slate-50/40">
-                <div className="text-[7pt] font-black uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1 mb-1">
-                  TARGET PARTNER SHOP / HOUSE
-                </div>
-                <table className="w-full text-[7.5pt] leading-tight">
-                  <tbody>
-                    <tr>
-                      <td className="font-semibold text-slate-600 w-24 py-0.5">Partner Name:</td>
-                      <td className="font-bold text-slate-900 py-0.5">{ledgerData?.house?.name || ledgerHouseFilter || 'All Partner Houses'}</td>
-                    </tr>
-                    <tr>
-                      <td className="font-semibold text-slate-600 py-0.5">Contact Person:</td>
-                      <td className="text-slate-800 py-0.5">{ledgerData?.house?.contact_person || '—'}</td>
-                    </tr>
-                    <tr>
-                      <td className="font-semibold text-slate-600 py-0.5">Phone Number:</td>
-                      <td className="font-mono text-slate-800 py-0.5">{ledgerData?.house?.phone || '—'}</td>
-                    </tr>
-                    <tr>
-                      <td className="font-semibold text-slate-600 py-0.5">Address:</td>
-                      <td className="text-slate-800 py-0.5">{ledgerData?.house?.address || '—'}</td>
-                    </tr>
-                  </tbody>
-                </table>
+{/* 2. PARTY INFORMATION — party on the left, period + opening/closing balance on the right */}
+            <div className="border border-slate-900 border-t-0 grid grid-cols-2 avoid-page-break mb-2">
+              <div className="p-2 border-r border-slate-900 text-[8.5pt] leading-relaxed">
+                <div><span className="font-bold text-slate-900">Party Name</span><span className="text-slate-500"> : </span><span className="font-black text-slate-900">{ledgerData?.house?.name || ledgerHouseFilter || 'All Partner Houses'}</span></div>
+                <div><span className="font-bold text-slate-900">Address</span><span className="text-slate-500"> : </span><span className="text-slate-800">{ledgerData?.house?.address || '—'}</span></div>
+                <div><span className="font-bold text-slate-900">Phone</span><span className="text-slate-500"> : </span><span className="text-slate-800 font-mono">{ledgerData?.house?.phone || '—'}</span>{ledgerData?.house?.contact_person ? <span className="text-slate-700"> (Attn: {ledgerData.house.contact_person})</span> : null}</div>
               </div>
-
-              {/* Accounting Summary Table */}
-              <div className="border border-slate-300 rounded-sm p-2 bg-slate-50/40">
-                <div className="text-[7pt] font-black uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1 mb-1 flex justify-between">
-                  <span>PERIOD FINANCIAL SUMMARY</span>
-                  <span>AMOUNT (৳)</span>
-                </div>
-                <table className="w-full text-[7.5pt] font-mono leading-tight">
+              <div className="p-2 text-[8.5pt] leading-relaxed">
+                <table className="w-full">
                   <tbody>
-                    {Number(ledgerData?.openingBalance || 0) !== 0 && (
-                      <tr className="bg-slate-100/80">
-                        <td className="font-sans text-slate-700 py-0.5">Opening Balance:</td>
-                        <td className="text-right font-bold text-slate-900 py-0.5">
-                          ৳{Math.abs(Number(ledgerData?.openingBalance || 0)).toLocaleString()} {Number(ledgerData?.openingBalance || 0) > 0 ? 'Dr' : 'Cr'}
-                        </td>
-                      </tr>
-                    )}
                     <tr>
-                      <td className="font-sans text-slate-700 py-0.5">Purchases:</td>
-                      <td className="text-right font-bold text-slate-900 py-0.5">৳{Number(ledgerData?.summary?.totalPurchasesCost || 0).toLocaleString()}</td>
+                      <td className="font-bold text-slate-900 w-32 py-0.5">Date</td>
+                      <td className="text-slate-800">: {ledgerStartDate ? ledgerStartDate : 'Beginning'} to {ledgerEndDate ? ledgerEndDate : 'Present'}</td>
                     </tr>
                     <tr>
-                      <td className="font-sans text-slate-700 py-0.5">Sales / Lending:</td>
-                      <td className="text-right font-bold text-slate-900 py-0.5">৳{Number(ledgerData?.summary?.totalSalesAmount || 0).toLocaleString()}</td>
+                      <td className="font-bold text-slate-900 py-0.5">Opening Balance</td>
+                      <td className="text-slate-900 font-semibold">: ৳{Math.abs(Number(ledgerData?.openingBalance || 0)).toLocaleString()} {Number(ledgerData?.openingBalance || 0) > 0 ? 'Dr' : Number(ledgerData?.openingBalance || 0) < 0 ? 'Cr' : ''}</td>
                     </tr>
                     <tr>
-                      <td className="font-sans text-slate-700 py-0.5">Total Cash Received:</td>
-                      <td className="text-right font-bold text-emerald-800 py-0.5">৳{Number(ledgerData?.summary?.totalSalesPaid || 0).toLocaleString()}</td>
+                      <td className="font-bold text-slate-900 py-0.5">Closing Balance</td>
+                      <td className="text-slate-900 font-black">: ৳{Math.abs(ledgerClosingBalance).toLocaleString()} {ledgerClosingBalance > 0 ? 'Dr' : ledgerClosingBalance < 0 ? 'Cr' : ''}</td>
                     </tr>
-                    <tr>
-                      <td className="font-sans text-slate-700 py-0.5">Total Cash Paid to House:</td>
-                      <td className="text-right font-bold text-slate-800 py-0.5">৳{Number(ledgerData?.summary?.totalPurchasesPaid || 0).toLocaleString()}</td>
-                    </tr>
-                    {(() => {
-                      const net = Number(ledgerData?.summary?.netBalance ?? 0);
-                      const isReceivable = net > 0;
-                      const isPayable = net < 0;
-
-                      return (
-                        <tr className="border-t border-slate-400 font-bold bg-slate-100">
-                          <td className="font-sans text-slate-900 font-black uppercase text-[7pt] py-1">
-                            CLOSING NET BALANCE:
-                          </td>
-                          <td className="text-right font-black text-[8pt] text-slate-900 py-1">
-                            ৳{Math.abs(net).toLocaleString()} {isReceivable ? 'RECEIVABLE' : isPayable ? 'PAYABLE' : 'SETTLED'}
-                          </td>
-                        </tr>
-                      );
-                    })()}
                   </tbody>
                 </table>
               </div>
             </div>
 
-            {/* 4. MAIN TRANSACTION & PAYMENT LEDGER TABLE */}
+            {/* 3. TRANSACTION TABLE — Type | Date | Voucher No | Particular | Debit | Credit | Balance */}
             <div className="mb-2">
-              <div className="text-[7.5pt] font-black uppercase tracking-wider text-slate-900 mb-1 pb-0.5 border-b border-slate-900 flex justify-between items-center">
-                <span>TRANSACTION & PAYMENT ACTIVITIES LEDGER</span>
-                <span className="font-mono font-normal text-[6.5pt] text-slate-500">All amounts in BDT (৳)</span>
-              </div>
-
               <table className="ledger-report-table">
                 <thead>
                   <tr>
-                    <th style={{ width: '9%' }}>Date</th>
-                    <th style={{ width: '7%' }}>Time</th>
                     <th style={{ width: '10%' }}>Type</th>
-                    <th style={{ width: '12%' }}>Reference</th>
-                    <th style={{ width: '28%' }}>Description / Product & Serial</th>
-                    <th style={{ width: '10%' }}>Branch</th>
-                    <th style={{ width: '8%', textAlign: 'right' }}>Debit (৳)</th>
-                    <th style={{ width: '8%', textAlign: 'right' }}>Credit (৳)</th>
-                    <th style={{ width: '8%', textAlign: 'right' }}>Balance (৳)</th>
+                    <th style={{ width: '11%' }}>Date</th>
+                    <th style={{ width: '13%' }}>Voucher No</th>
+                    <th style={{ width: '32%' }}>Particular</th>
+                    <th style={{ width: '11%', textAlign: 'right' }}>Debit (৳)</th>
+                    <th style={{ width: '11%', textAlign: 'right' }}>Credit (৳)</th>
+                    <th style={{ width: '12%', textAlign: 'right' }}>Balance</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {/* Opening Balance Row if present */}
-                  {Number(ledgerData?.openingBalance || 0) !== 0 && (
-                    <tr className="bg-slate-100/70 font-bold text-[7pt] border-b border-slate-300">
-                      <td colSpan={6} className="py-1 px-2 font-bold text-slate-800 italic">
-                        ⭐ Opening Balance Brought Forward
-                      </td>
-                      <td className="text-right font-mono text-[7pt]">{Number(ledgerData?.openingBalance || 0) > 0 ? `৳${Math.abs(Number(ledgerData.openingBalance)).toLocaleString()}` : '—'}</td>
-                      <td className="text-right font-mono text-[7pt]">{Number(ledgerData?.openingBalance || 0) < 0 ? `৳${Math.abs(Number(ledgerData.openingBalance)).toLocaleString()}` : '—'}</td>
-                      <td className="text-right font-mono font-black text-[7pt]">
-                        ৳{Math.abs(Number(ledgerData?.openingBalance || 0)).toLocaleString()} {Number(ledgerData?.openingBalance || 0) > 0 ? 'Dr' : 'Cr'}
-                      </td>
-                    </tr>
-                  )}
-
-                  {(!ledgerData?.activities || ledgerData.activities.length === 0) ? (
+                  {ledgerPrintRows.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="text-center py-4 text-slate-500 italic">
+                      <td colSpan={7} className="text-center py-4 text-slate-500 italic">
                         No transactions recorded for the selected house and date period.
                       </td>
                     </tr>
-                  ) : ledgerData?.groupedByDay && ledgerData.groupedByDay.length > 0 ? (
-                    ledgerData.groupedByDay.map((group: any) => (
-                      <React.Fragment key={group.date}>
-                        <tr className="bg-slate-100 font-bold text-[7pt] border-t-2 border-b border-slate-300">
-                          <td colSpan={9} className="py-1 px-2 font-bold text-slate-900 bg-slate-100">
-                            📅 {group.dayFormatted} — [Sales: ৳{group.totalSales.toLocaleString()} | Received: ৳{group.totalCollections.toLocaleString()} | Purchases: ৳{group.totalPurchases.toLocaleString()} | Paid: ৳{group.totalPaymentsPaid.toLocaleString()} | Day Closing: ৳{Math.abs(group.closingBalance).toLocaleString()} {group.closingBalance > 0 ? 'Dr' : group.closingBalance < 0 ? 'Cr' : ''}]
-                          </td>
-                        </tr>
-                        {group.activities.map((act: any) => {
-                          const isSale = act.activity_type === 'sale_delivery';
-                          const isCollection = act.activity_type === 'sale_collection';
-                          const isPurchase = act.activity_type === 'purchase_inward';
-                          const isPaymentOut = act.activity_type === 'purchase_payment';
-
-                          return (
-                            <tr key={act.id}>
-                              <td className="whitespace-nowrap font-mono text-[7pt]">
-                                {new Date(act.date).toLocaleDateString('en-GB')}
-                              </td>
-                              <td className="whitespace-nowrap font-mono text-[6.5pt] text-slate-600">
-                                {new Date(act.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
-                              </td>
-                              <td className="font-bold whitespace-nowrap text-[7pt]">
-                                {isSale && 'SALE'}
-                                {isCollection && 'COLLECTION'}
-                                {isPurchase && 'PURCHASE'}
-                                {isPaymentOut && 'PAYMENT'}
-                              </td>
-                              <td className="font-mono font-bold text-[7pt]">
-                                {act.doc_no}
-                              </td>
-                              <td>
-                                <div className="font-semibold text-[7.5pt]">{act.product_name || act.title}</div>
-                                {act.serial_number && (
-                                  <div className="font-mono text-[6.5pt] text-slate-700">SN: {act.serial_number}</div>
-                                )}
-                                {act.payment_method && (
-                                  <div className="text-[6.5pt] text-slate-500">
-                                    Via {act.payment_method} {act.payment_reference ? `(${act.payment_reference})` : ''} {act.staff_name ? `• Staff: ${act.staff_name}` : ''}
-                                  </div>
-                                )}
-                              </td>
-                              <td className="text-[7pt]">{act.branch_name || 'Main Branch'}</td>
-                              <td className="text-right font-mono font-semibold text-[7pt]">
-                                {act.debit > 0 ? `৳${act.debit.toLocaleString()}` : '—'}
-                              </td>
-                              <td className="text-right font-mono font-semibold text-[7pt]">
-                                {act.credit > 0 ? `৳${act.credit.toLocaleString()}` : '—'}
-                              </td>
-                              <td className="text-right font-mono font-bold text-[7pt] whitespace-nowrap">
-                                ৳{Math.abs(act.running_balance).toLocaleString()} {act.running_balance > 0 ? 'Dr' : act.running_balance < 0 ? 'Cr' : ''}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </React.Fragment>
-                    ))
-                  ) : (
-                    (ledgerData?.activities || []).map((act: any) => (
+                  ) : ledgerPrintRows.map((act: any) => {
+                    const typeLabel = act.type_display || act.type_code
+                      || ({ sale_delivery: 'SALE', sale_collection: 'COLLECTION', purchase_inward: 'PURCHASE', purchase_payment: 'PAYMENT' } as any)[act.activity_type]
+                      || '';
+                    return (
                       <tr key={act.id}>
-                        <td className="whitespace-nowrap font-mono text-[7pt]">
-                          {new Date(act.date).toLocaleDateString('en-GB')}
+                        <td className="font-bold whitespace-nowrap text-[7.5pt]">{typeLabel}</td>
+                        <td className="whitespace-nowrap font-mono text-[7.5pt]">
+                          {new Date(act.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' })}
                         </td>
-                        <td className="whitespace-nowrap font-mono text-[6.5pt] text-slate-600">
-                          {new Date(act.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
-                        </td>
-                        <td className="font-bold text-[7pt]">
-                          {act.type_code}
-                        </td>
-                        <td className="font-mono font-bold text-[7pt]">
-                          {act.doc_no}
-                        </td>
+                        <td className="font-mono font-bold text-[7.5pt]">{act.doc_no}</td>
                         <td>
-                          <div className="font-semibold text-[7.5pt]">{act.product_name}</div>
-                          {act.serial_number && <div className="font-mono text-[6.5pt] text-slate-700">SN: {act.serial_number}</div>}
+                          <div className="font-semibold text-[7.5pt]">{act.product_name || act.title}</div>
+                          {act.serial_number && (
+                            <div className="font-mono text-[6.5pt] text-slate-700">SN: {act.serial_number}</div>
+                          )}
+                          {act.payment_method && (
+                            <div className="text-[6.5pt] text-slate-500">
+                              Via {act.payment_method} {act.payment_reference ? `(${act.payment_reference})` : ''} {act.staff_name ? `• Staff: ${act.staff_name}` : ''}
+                            </div>
+                          )}
                         </td>
-                        <td className="text-[7pt]">{act.branch_name || 'Main Branch'}</td>
-                        <td className="text-right font-mono text-[7pt]">{act.debit > 0 ? `৳${act.debit.toLocaleString()}` : '—'}</td>
-                        <td className="text-right font-mono text-[7pt]">{act.credit > 0 ? `৳${act.credit.toLocaleString()}` : '—'}</td>
-                        <td className="text-right font-mono font-bold text-[7pt]">৳{Math.abs(act.running_balance).toLocaleString()} {act.running_balance > 0 ? 'Dr' : 'Cr'}</td>
+                        <td className="text-right font-mono font-semibold text-[7.5pt]">
+                          {Number(act.debit || 0) > 0 ? Number(act.debit).toLocaleString() : '0'}
+                        </td>
+                        <td className="text-right font-mono font-semibold text-[7.5pt]">
+                          {Number(act.credit || 0) > 0 ? Number(act.credit).toLocaleString() : '0'}
+                        </td>
+                        <td className="text-right font-mono font-bold text-[7.5pt] whitespace-nowrap">
+                          {Math.abs(Number(act.running_balance || 0)).toLocaleString()} {Number(act.running_balance || 0) > 0 ? 'Dr' : Number(act.running_balance || 0) < 0 ? 'Cr' : ''}
+                        </td>
                       </tr>
-                    ))
-                  )}
+                    );
+                  })}
                 </tbody>
+                <tfoot>
+                  <tr className="font-black">
+                    <td colSpan={4} className="text-right uppercase tracking-wider text-[8pt] border-t-2 border-slate-900 py-1 pr-2">Total</td>
+                    <td className="text-right font-mono text-[8pt] border-t-2 border-slate-900 py-1">{ledgerTotalDebit.toLocaleString()}</td>
+                    <td className="text-right font-mono text-[8pt] border-t-2 border-slate-900 py-1">{ledgerTotalCredit.toLocaleString()}</td>
+                    <td className="text-right font-mono text-[8pt] border-t-2 border-slate-900 py-1 whitespace-nowrap">{Math.abs(ledgerClosingBalance).toLocaleString()} {ledgerClosingBalance > 0 ? 'Dr' : ledgerClosingBalance < 0 ? 'Cr' : ''}</td>
+                  </tr>
+                </tfoot>
               </table>
             </div>
 
-            {/* 5. DUAL / TRIPLE SIGNATURES & OFFICIAL SEAL (KEPT AT BOTTOM) */}
+{/* 5. DUAL / TRIPLE SIGNATURES & OFFICIAL SEAL (KEPT AT BOTTOM) */}
             <div className="avoid-page-break mt-6 pt-4">
               <div className="grid grid-cols-3 gap-6 text-center text-[7.5pt] text-slate-800">
                 <div>
@@ -5022,7 +4909,7 @@ function PurchasesContent() {
 
               {/* 6. DOCUMENT FOOTER */}
               <div className="flex justify-between items-center text-[6.5pt] text-slate-500 mt-5 pt-1 border-t border-slate-300 font-mono">
-                <span>Corenix Enterprise ERP — B2B Partner House Accounting Engine</span>
+                <span>{siteName} ERP — B2B Partner House Accounting Engine</span>
                 <span>Confidential Official Accounting Statement</span>
                 <span>Printed: {new Date().toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' })}</span>
               </div>
