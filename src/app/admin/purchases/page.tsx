@@ -560,6 +560,20 @@ function PurchasesContent() {
     }
   };
 
+  // Houses for the form dropdowns: the registered list when it loads, and
+  // as a safety net the houses already present in purchase records — so the
+  // dropdowns never show (0) while partner houses exist.
+  const houseOptions: PartnerHouse[] = partnerHouses.length > 0
+    ? partnerHouses
+    : (knownHouses || []).map((kh: any, i: number) => ({
+        id: -(i + 1),
+        name: kh.house_name,
+        contact_person: kh.house_contact || '',
+        phone: kh.house_phone || '',
+        address: kh.house_address || '',
+        notes: '',
+      } as PartnerHouse));
+
   const fetchPartnerHouses = async () => {
     try {
       setLoadingPartnerHouses(true);
@@ -2389,12 +2403,12 @@ function PurchasesContent() {
                     )}
                   </div>
                   <select
-                    value={partnerHouses.some(ph => ph.name === houseName) ? houseName : ''}
+                    value={houseOptions.some(ph => ph.name === houseName) ? houseName : ''}
                     onChange={(e) => {
                       const selectedName = e.target.value;
                       if (!selectedName) return;
                       setHouseName(selectedName);
-                      const match = partnerHouses.find((ph) => ph.name === selectedName);
+                      const match = houseOptions.find((ph) => ph.name === selectedName);
                       if (match) {
                         if (match.contact_person) setHouseContact(match.contact_person);
                         if (match.phone) setHousePhone(match.phone);
@@ -2403,8 +2417,8 @@ function PurchasesContent() {
                     }}
                     className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                   >
-                    <option value="">-- Choose from Registered Houses ({partnerHouses.length}) --</option>
-                    {partnerHouses.map((ph) => {
+                    <option value="">-- Choose from Registered Houses ({houseOptions.length}) --</option>
+                    {houseOptions.map((ph) => {
                       const due = Number(ph.current_due || ph.total_lend_due || 0);
                       return (
                         <option key={ph.id} value={ph.name}>
@@ -3322,12 +3336,12 @@ function PurchasesContent() {
                       )}
                     </div>
                     <select
-                      value={partnerHouses.some((ph) => ph.name === ohsHouseName) ? ohsHouseName : ''}
+                      value={houseOptions.some((ph) => ph.name === ohsHouseName) ? ohsHouseName : ''}
                       onChange={(e) => {
                         const selectedName = e.target.value;
                         if (!selectedName) return;
                         setOhsHouseName(selectedName);
-                        const match = partnerHouses.find((ph) => ph.name === selectedName);
+                        const match = houseOptions.find((ph) => ph.name === selectedName);
                         if (match) {
                           if (match.contact_person) setOhsHouseContact(match.contact_person);
                           if (match.phone) setOhsHousePhone(match.phone);
@@ -3336,8 +3350,8 @@ function PurchasesContent() {
                       }}
                       className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
                     >
-                      <option value="">-- Choose from Registered Houses ({partnerHouses.length}) --</option>
-                      {partnerHouses.map((ph) => (
+                      <option value="">-- Choose from Registered Houses ({houseOptions.length}) --</option>
+                      {houseOptions.map((ph) => (
                         <option key={ph.id} value={ph.name}>
                           {ph.name} {ph.phone ? `(${ph.phone})` : ''}
                         </option>

@@ -97,35 +97,45 @@ export async function GET(req: NextRequest) {
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )`);
 
-    // Fetch houses with summary stats from both purchases and sales
-    const houses = await query<any[]>(`
-      SELECT ph.*,
-        COUNT(DISTINCT ohp.id) as total_purchases_count,
-        COALESCE(SUM(ohp.total_cost), 0) as total_purchase_amount,
-        COALESCE(SUM(ohp.paid_amount), 0) as total_purchase_paid,
-        COALESCE(SUM(CASE WHEN ohp.payment_status IN ('lend', 'partially_paid') THEN ohp.due_amount ELSE 0 END), 0) as total_lend_due,
-        COALESCE(sales_stat.total_sales_count, 0) as total_sales_count,
-        COALESCE(sales_stat.total_sales_amount, 0) as total_sales_amount,
-        COALESCE(sales_stat.total_sales_paid, 0) as total_sales_paid,
-        COALESCE(sales_stat.total_sales_due, 0) as total_sales_due
-      FROM partner_houses ph
-      LEFT JOIN other_house_purchases ohp ON ph.name = ohp.house_name
-      LEFT JOIN (
-        SELECT house_name,
-               COUNT(id) as total_sales_count,
-               SUM(total_amount) as total_sales_amount,
-               SUM(paid_amount) as total_sales_paid,
-               SUM(CASE WHEN payment_status IN ('lend', 'partially_paid') THEN due_amount ELSE 0 END) as total_sales_due
-        FROM other_house_sales
-        GROUP BY house_name
-      ) sales_stat ON ph.name = sales_stat.house_name
-      GROUP BY ph.id
-      ORDER BY ph.name ASC
-    `);
+    // Fetch houses, then merge per-house stats from simple grouped queries.
+    // (The previous single mega-join could fail as a whole and return an
+    // empty list; these small queries are independent and reliable.)
+    const houses = await query<any[]>(`SELECT * FROM partner_houses ORDER BY name ASC`);
+    const purchaseStats = await query<any[]>(`
+      SELECT house_name, COUNT(*)::int AS cnt,
+        COALESCE(SUM(total_cost), 0) AS amount,
+        COALESCE(SUM(paid_amount), 0) AS paid,
+        COALESCE(SUM(CASE WHEN payment_status IN ('lend', 'partially_paid') THEN due_amount ELSE 0 END), 0) AS due
+      FROM other_house_purchases GROUP BY house_name`);
+    const salesStats = await query<any[]>(`
+      SELECT house_name, COUNT(*)::int AS cnt,
+        COALESCE(SUM(total_amount), 0) AS amount,
+        COALESCE(SUM(paid_amount), 0) AS paid,
+        COALESCE(SUM(CASE WHEN payment_status IN ('lend', 'partially_paid') THEN due_amount ELSE 0 END), 0) AS due
+      FROM other_house_sales GROUP BY house_name`);
+    const pMap = new Map((purchaseStats || []).map((s: any) => [s.house_name, s]));
+    const sMap = new Map((salesStats || []).map((s: any) => [s.house_name, s]));
+    const merged = (houses || []).map((h: any) => {
+      const ps: any = pMap.get(h.name) || {};
+      const ss: any = sMap.get(h.name) || {};
+      return {
+        ...h,
+        total_purchases_count: Number(ps.cnt || 0),
+        total_transactions: Number(ps.cnt || 0),
+        total_purchase_amount: Number(ps.amount || 0),
+        total_purchase_paid: Number(ps.paid || 0),
+        total_lend_due: Number(ps.due || 0),
+        current_due: Number(ps.due || 0),
+        total_sales_count: Number(ss.cnt || 0),
+        total_sales_amount: Number(ss.amount || 0),
+        total_sales_paid: Number(ss.paid || 0),
+        total_sales_due: Number(ss.due || 0),
+      };
+    });
 
     return NextResponse.json({
       success: true,
-      houses: houses || [],
+      houses: merged,
     });
   } catch (error: any) {
     console.error('Fetch partner houses error:', error);
