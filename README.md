@@ -1,140 +1,94 @@
-# CORENIX — Enterprise Technology & Computer Retail Platform
+# Bytex — Computer & Tech E-Commerce + Inventory Platform
 
-CORENIX is an enterprise-grade, full-stack computer and technology retail ecosystem built with Next.js 15, React 19, TypeScript, Tailwind CSS, and MySQL/MariaDB. It unifies **E-Commerce**, **Multi-Branch Inventory**, **Procurement & POs**, **High-Speed POS Counter Sales**, **RMA & Service Hub Management**, **Interactive PC Builder**, **Enterprise RBAC**, **Super Admin Audit Trail**, and **Programmatic SEO** into **ONE centralized platform**.
+**Live site:** https://corenix-inventory-management.vercel.app
 
----
+Bytex is a full-stack e-commerce and inventory management platform for a computer and technology retail business in Bangladesh. It combines a public storefront, a multi-branch inventory system with per-unit serial tracking, a high-speed POS, purchases & partner-house procurement with ledgers, an interactive PC Builder, and a programmatic SEO engine — all in one Next.js application.
 
-## 🚀 Key Highlights & Architecture
-
-- **Frontend Framework**: Next.js 15 (App Router), React 19, TypeScript, Vanilla & Tailwind CSS, Lucide Icons
-- **Backend Architecture**: Next.js Server Components, Server Actions, Route Handlers, modular service layer
-- **Database**: MySQL / MariaDB (`corenix_db` via XAMPP) with 51 normalized tables, foreign keys, and audit log indexing
-- **Security & Access Control (RBAC)**:
-  - Role-based permissions matrix supporting custom roles
-  - **Super Admin Governance**: Strict restriction on user creation, role definitions, and system activity logs
-  - Immutable audit trail capturing operator identity, timestamp, module, record ID, IP origin, and before/after JSON diffs
-- **Multi-Location Accounting**:
-  - `WH-MAIN`: Central Main Warehouse (Tejgaon Industrial Area)
-  - `SHOP-1`: Flagship Showroom (Uttara Sector 3)
-  - `SHOP-2`: South Branch (Dhanmondi Road 27)
-  - `RMA-HUB`: Dedicated Diagnosis & Service Center (Agargaon IT Plaza)
+> The project was originally named **CORENIX**; the store was renamed to **Bytex** from the admin panel (Admin → Site Settings), which rewrites the site name across all stored SEO copy automatically.
 
 ---
 
-## 🌐 Public Storefront Routes
+## ✨ Key Features
 
-| Route | Description |
+### Public Storefront
+- **Clean root URLs** — products and categories live at `/<slug>` (legacy `/product/` and `/category/` paths redirect permanently)
+- **1,100+ category tree** in three levels (departments → subcategories → brand pages), with a fully database-driven mega menu and sidebar navigation
+- **Star Tech–style category filters** — brand, price range, availability (In Stock / Pre-Order / Upcoming) plus curated specification facets per category (socket, cores, capacity, chipset, panel type, refresh rate, …)
+- **Product pages** with real multi-branch stock, status/SKU/model pills, full specification tables, rich descriptions with FAQs, related products, and Notify Me on out-of-stock items (real waitlist — Admin → Stock Notifications)
+- **Product options** (Color / Switch / Type) with per-option price deltas, images and stock, managed from a global option library
+- **Interactive PC Builder** with admin-configurable slots, per-slot images and drag-and-drop ordering
+- **Reviews** with moderation (public submit → pending → Admin → Product Reviews)
+- Edge-cached product pages for fast storefront loads, with instant cache invalidation whenever a product is edited
+
+### Admin & Operations
+- **Product Manager** — unified add/edit form (tabs for basics, specs, options, images via the built-in Image Manager, SEO, and a full rich-text description editor), bulk multi-select, duplicate URL/SKU guards, archive & deleted-products recovery
+- **Permanent delete governance** — only the Super Admin deletes directly; other staff create delete requests reviewed under Admin → Approvals
+- **Purchases & Procurement** — partner-house directory, multi-product purchase/sale invoices under one invoice number, per-unit serial numbers listed under each product, lend (credit) tracking, whole-invoice settle/collect, and a per-house Dr/Cr ledger with printable statements and invoices
+- **Multi-Branch Inventory** — 4 branches (Central Main Warehouse, Shop 1 Uttara Flagship, Shop 2 Dhanmondi Branch, RMA & Service Hub), per-unit serial registry (20 generated serials per product, 5 per branch), serial directory & scanner, transfers
+- **POS**, orders, RMA & service hub, expenses, reports, banners, CMS pages
+- **Image Manager** — OpenCart-style media library with category folders, global search and a picker used across the admin
+- **RBAC** — 13 staff roles (Super Admin, Admin, Shop Manager, Purchase Manager, Inventory Manager, SEO Manager, Accounts, HR, …) with an audit trail
+
+### SEO Engine
+- Per-product and per-category SEO packs (meta title/description, canonical, Open Graph + Twitter cards, FAQs)
+- Product schema (`@graph` with price & availability matching the page), dynamic sitemap with `lastmod`, programmatic landing pages
+- Central site-name setting that rewrites stored SEO copy on rename
+
+---
+
+## 🧱 Tech Stack
+
+| Layer | Technology |
 |---|---|
-| `/` | Dynamic Homepage featuring hero banners, featured categories, trending hardware, hot deals, and official brands showcase |
-| `/products` | Technology Catalogue with category, brand, price, and specs faceted filtering |
-| `/product/[slug]` | Product Detail page with real-time multi-location stock breakdown, rich specs table, and warranty badges |
-| `/category/[slug]` | Category archive with dynamic specification filters, SEO headings, and price sorting |
-| `/brand/[slug]` | Official Brand Hub with brand descriptions, authorized warranty info, and brand catalogues |
-| `/pc-builder` | Interactive Custom PC Builder with real-time socket & RAM validation, wattage calculator, and 1-click shareable build links |
-| `/search?q=...` | Instant search engine with autocomplete, keyword facets, and zero-result analytics tracking |
-| `/cart` | Interactive Shopping Cart with live quantity adjustments and promo discount coupon (`CORENIX500`) |
-| `/checkout` | Multi-step Checkout supporting Showroom Free Pickup, Express Courier, bKash, Nagad, Cards, and 0% EMI |
-| `/rma` | Customer RMA status tracking by serial number or ticket ID with online claim request submission |
-| `/stores` | Physical branch directory with hotlines, operating hours, and location services |
-| `/[slug]` | Programmatic SEO commercial landing pages (e.g. `/rtx-5060`, `/gaming-laptop`, `/1tb-ssd`) and CMS static pages |
-| `/sitemap.xml` | Dynamic XML Sitemap generated from published products, categories, brands, and landing pages |
-| `/robots.txt` | Dynamic crawler directives protecting private administrative routes |
+| Framework | **Next.js 15** (App Router), **React 19**, **TypeScript** |
+| Styling | **Tailwind CSS v3** |
+| Database | **PostgreSQL 18** hosted on **Neon** (accessed via a MySQL-compatible query layer in `src/lib/db.ts`) |
+| Hosting | **Vercel** (edge-cached storefront, serverless APIs — 60+ route files, 110+ endpoints) |
+| Auth | Staff JWT cookie (`corenix_token`), role-based middleware protection on all admin routes |
 
 ---
 
-## 🛠️ Admin & ERP Management Routes
+## 🚀 Getting Started
 
-| Route | Description | Access Level |
-|---|---|---|
-| `/admin` | **Executive Analytics Dashboard**: Sales, Gross Profit (COGS), Asset Valuation, Low Stock Alerts, Branch Comparison, Promotion Controls, and Live Audit Feed | Staff / Admin |
-| `/admin/products` | Complete Product Catalogue table with cost prices, margins, quick trending/hot toggles, and duplicate actions | Staff / Admin |
-| `/admin/products/create` | **18-Step Multi-Tab Product Manager** with dynamic spec templates, multi-branch stock allocation, and Google SEO preview | Staff / Admin |
-| `/admin/categories` | Category Hierarchy Tree with parent/child relationships, slugs, and SEO metadata | Staff / Admin |
-| `/admin/brands` | Brand Partner Manager with logo upload, origin country, official website links, and featured status | Staff / Admin |
-| `/admin/attributes` | Dynamic hardware attributes and specification groups (Socket, Chipset, VRAM, Form Factor, etc.) | Staff / Admin |
-| `/admin/inventory` | Multi-Branch Inventory Matrix tracking real-time units across WH-MAIN, SHOP-1, SHOP-2, and RMA-HUB | Staff / Admin |
-| `/admin/branches` | Showroom and Warehouse Location Manager with branch codes, types, and active statuses | Staff / Admin |
-| `/admin/orders` | Customer order fulfillment, invoice generation, status pipeline, and payment verification | Staff / Admin |
-| `/admin/pos` | High-speed Retail POS Terminal for physical showrooms with barcode scanning and thermal receipt printing | Staff / Admin |
-| `/admin/purchases` | Procurement & Vendor Purchase Orders (PO) with receiving workflows and supplier ledgers | Staff / Admin |
-| `/admin/purchases/other-house` | Other House & Inter-Shop Borrowing/Lending ledger for external dealer stock acquisition | Staff / Admin |
-| `/admin/suppliers` | Authorized technology distributor directory (Global Brand, Smart Tech, UCC, Star Tech) | Staff / Admin |
-| `/admin/rma` | RMA Service Hub with technician assignments, diagnostic logs, parts replacement, and RMA cost calculator | Staff / Admin |
-| `/admin/expenses` | Showroom operating expenses, utility bills, rent, and staff costs tracking | Staff / Admin |
-| `/admin/reports` | Comprehensive Business Analytics with waterfall net profit calculation (`Revenue - COGS - Expenses - RMA = Net Profit`) | Staff / Admin |
-| `/admin/seo` | Programmatic SEO Landing Page Builder and real-time Search Demand tracking (Top searches & Zero-result queries) | Staff / Admin |
-| `/admin/banners` | Homepage Hero Slides & Promotional Banner Manager | Staff / Admin |
-| `/admin/users` | **Staff Management & RBAC Roles**: Personnel directory, custom role creation, branch assignments, and access control | **Super Admin** (Creation & Editing) |
-| `/admin/approvals` | Management approval queue for high-value stock adjustments, price overrides, and refunds | Staff / Admin |
-| `/admin/erp` | Modular ERP Integration Connector with manual synchronization triggers and API logs | Staff / Admin |
-| `/admin/activity-log` | **Enterprise Audit Trail & Change Inspector**: Searchable, filterable ledger of Who changed What, Where, When, with side-by-side JSON Diffs and CSV report export | **Super Admin Only** |
-
----
-
-## 🔒 Security, RBAC & Audit Governance
-
-1. **Role-Based Access Control (RBAC)**:
-   - Built-in roles: `Super Administrator`, `Shop Manager`, `Sales Executive`, `Warehouse Supervisor`, `RMA Technician`, `Accountant`.
-   - Dynamic custom role creation with automated slug generation and permission assignments.
-   - **Super Admin Exclusivity**:
-     - Only Super Administrators can create new staff personnel, define custom roles, and update user statuses.
-     - Non-super-admins view the staff directory in read-only mode with permission notices.
-2. **Immutable System Audit Trail**:
-   - Auto-captures operator identity (`user_id`, `user_name`, `role_name`) on every mutation across all modules.
-   - Records before/after JSON diffs, target module, record ID, and client IP origin.
-   - Interactive modal inspector with formatted payload comparison and 1-click JSON copy.
-   - Dedicated CSV export for external compliance auditing.
-   - Strictly restricted to Super Administrators in the sidebar, dashboard widget, and `/admin/activity-log` page.
-
----
-
-## 🗄️ Database Architecture (MySQL / MariaDB)
-
-The database `corenix_db` includes 51 normalized tables:
-- **RBAC & Identity**: `roles`, `permissions`, `role_permissions`, `users`
-- **Branches & Locations**: `branches` (`shop`, `warehouse`, `rma_center`)
-- **Catalogue & Specs**: `categories`, `brands`, `products`, `product_images`, `product_specifications`, `product_descriptions`, `product_seo`, `attributes`, `attribute_groups`, `category_attributes`
-- **Inventory & Logistics**: `inventory`, `inventory_transactions`, `stock_transfers`, `stock_transfer_items`
-- **Customers & Orders**: `customers`, `customer_addresses`, `orders`, `order_items`, `payments`
-- **Procurement & Vendors**: `suppliers`, `purchase_orders`, `purchase_order_items`, `supplier_payments`, `partner_houses`
-- **RMA & Technical Hub**: `rma_cases`, `technicians`, `service_vendors`, `rma_status_history`
-- **PC Builder Engine**: `compatibility_rules`, `pc_builds`
-- **Finance & CMS**: `expenses`, `expense_categories`, `cms_pages`, `seo_landing_pages`, `banners`, `faqs`, `coupons`
-- **Governance & Logs**: `audit_logs`, `search_analytics`, `erp_sync_logs`, `business_settings`
-
----
-
-## 💻 Running the Platform Locally
-
-### 1. Database Initialization
-MySQL runs via XAMPP on `127.0.0.1:3306`.
-```bash
-# Import schema
-mysql -u root corenix_db < scripts/schema.sql
-
-# Seed initial dynamic data
-node scripts/seed-db.js
-```
-
-### 2. Install Dependencies & Build
 ```bash
 npm install
-npm run build
 ```
 
-### 3. Start Development Server
+Create a `.env.local` with:
+
 ```bash
-npm run dev
+DATABASE_URL=<your PostgreSQL connection string>   # Neon pooled URL
+JWT_SECRET=<random secret for staff sessions>
 ```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+```bash
+npm run dev     # development server at http://localhost:3000
+npm run build   # production build (also regenerates the product slug manifest)
+npm start       # run the production build
+```
+
+Staff accounts are created by the Super Admin from **Admin → Users**. There are no default credentials in this repository.
 
 ---
 
-## 🔐 Default Credentials
+## 🗂️ Project Structure
 
-| Role | Email | Password | Access Level |
-|---|---|---|---|
-| **Super Administrator** | `admin@corenix.com` | `admin123` | Full Enterprise & Security Access |
-| **Shop 1 Manager** | `shop1@corenix.com` | `admin123` | Store Operations, Orders & POS |
-| **Operator / Staff** | `operator@corenix.com` | `operator123` | Inventory, Catalogue & RMA |
-| **Demo Customer** | `customer@gmail.com` | `customer123` | Public Storefront & Customer Portal |
+```
+src/
+  app/
+    [slug]/            # root-level product, category, landing & CMS pages
+    p/[slug]/          # edge-cached static product pages (middleware rewrite)
+    admin/             # admin dashboard (products, purchases, inventory, POS, …)
+    api/               # 60+ API route files (admin, products, auth, storefront)
+  components/          # storefront, category, product, admin & shared UI
+  lib/                 # db layer, auth, menu, site settings, partner invoices, SEO helpers
+scripts/
+  gen-slug-manifest.mjs  # prebuild: regenerates src/product-slugs.ts from the DB
+```
+
+---
+
+## 📝 Notes
+
+- Prices, stock and specifications shown on the storefront come from real catalogue data — nothing is placeholder content.
+- The database was migrated from MySQL/MariaDB to PostgreSQL (Neon) in December 2026; the query layer keeps the original `?`-placeholder call style.
