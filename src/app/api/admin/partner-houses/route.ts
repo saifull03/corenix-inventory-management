@@ -113,11 +113,12 @@ export async function GET(req: NextRequest) {
         COALESCE(SUM(paid_amount), 0) AS paid,
         COALESCE(SUM(CASE WHEN payment_status IN ('lend', 'partially_paid') THEN due_amount ELSE 0 END), 0) AS due
       FROM other_house_sales GROUP BY house_name`);
-    const pMap = new Map((purchaseStats || []).map((s: any) => [s.house_name, s]));
-    const sMap = new Map((salesStats || []).map((s: any) => [s.house_name, s]));
+    const normName = (s: any) => String(s || '').replace(/\s+/g, ' ').trim();
+    const pMap = new Map((purchaseStats || []).map((s: any) => [normName(s.house_name), s]));
+    const sMap = new Map((salesStats || []).map((s: any) => [normName(s.house_name), s]));
     const merged = (houses || []).map((h: any) => {
-      const ps: any = pMap.get(h.name) || {};
-      const ss: any = sMap.get(h.name) || {};
+      const ps: any = pMap.get(normName(h.name)) || {};
+      const ss: any = sMap.get(normName(h.name)) || {};
       return {
         ...h,
         total_purchases_count: Number(ps.cnt || 0),

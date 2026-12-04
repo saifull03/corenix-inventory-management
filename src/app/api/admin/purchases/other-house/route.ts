@@ -262,6 +262,29 @@ export async function POST(req: NextRequest) {
       );
 
       const newId = (insertResult as any).insertId;
+      if (!newId) {
+        // A line failed to save (DB errors are swallowed by the query layer).
+        // Roll back the lines of this invoice that did save — plus their
+        // inventory adjustments — so a partial invoice never silently stands.
+        for (let j = 0; j < insertedIds.length; j++) {
+          const prev = items[j];
+          if (addToInventory && prev.productId) {
+            await query(
+              `UPDATE inventory SET quantity = GREATEST(0, quantity - ?) WHERE product_id = ? AND branch_id = ?`,
+              [prev.quantity, prev.productId, branchId]
+            );
+            await query(
+              `DELETE FROM inventory_transactions WHERE reference_type = 'other_house_purchase' AND reference_id = ?`,
+              [insertedIds[j]]
+            );
+          }
+        }
+        await query(`DELETE FROM other_house_purchases WHERE invoice_no = ?`, [trackingNumber]);
+        return NextResponse.json(
+          { success: false, error: 'Failed to save every product on this invoice — nothing was recorded. Please try again.' },
+          { status: 500 }
+        );
+      }
       insertedIds.push(newId);
 
       // Optional inventory adjustment if linked to a registered product

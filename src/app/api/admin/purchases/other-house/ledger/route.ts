@@ -36,6 +36,9 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const houseName = searchParams.get('house_name') || '';
+    // House names are matched whitespace-insensitively: a stray double space
+    // in a stored name must never fragment or empty a house's ledger.
+    const houseNameKey = houseName.replace(/\s+/g, ' ').trim();
     const fromDate = searchParams.get('from_date') || ''; // YYYY-MM-DD
     const toDate = searchParams.get('to_date') || '';     // YYYY-MM-DD
     const paymentStatus = searchParams.get('payment_status') || 'all';
@@ -60,8 +63,8 @@ export async function GET(req: NextRequest) {
       `;
       const priorPurchasesParams: any[] = [fromDate];
       if (houseName && houseName !== 'all') {
-        priorPurchasesSql += ` AND house_name = ?`;
-        priorPurchasesParams.push(houseName);
+        priorPurchasesSql += ` AND regexp_replace(house_name, '\\s+', ' ', 'g') = ?`;
+        priorPurchasesParams.push(houseNameKey);
       }
       if (branchId && branchId !== 'all') {
         priorPurchasesSql += ` AND branch_id = ?`;
@@ -79,8 +82,8 @@ export async function GET(req: NextRequest) {
       `;
       const priorSalesParams: any[] = [fromDate];
       if (houseName && houseName !== 'all') {
-        priorSalesSql += ` AND house_name = ?`;
-        priorSalesParams.push(houseName);
+        priorSalesSql += ` AND regexp_replace(house_name, '\\s+', ' ', 'g') = ?`;
+        priorSalesParams.push(houseNameKey);
       }
       if (branchId && branchId !== 'all') {
         priorSalesSql += ` AND branch_id = ?`;
@@ -114,8 +117,8 @@ export async function GET(req: NextRequest) {
     const purchaseParams: any[] = [];
 
     if (houseName && houseName !== 'all') {
-      purchaseSql += ` AND ohp.house_name = ?`;
-      purchaseParams.push(houseName);
+      purchaseSql += ` AND regexp_replace(ohp.house_name, '\\s+', ' ', 'g') = ?`;
+      purchaseParams.push(houseNameKey);
     }
     if (fromDate) {
       purchaseSql += ` AND DATE(ohp.created_at) >= ?`;
@@ -158,8 +161,8 @@ export async function GET(req: NextRequest) {
     const salesParams: any[] = [];
 
     if (houseName && houseName !== 'all') {
-      salesSql += ` AND ohs.house_name = ?`;
-      salesParams.push(houseName);
+      salesSql += ` AND regexp_replace(ohs.house_name, '\\s+', ' ', 'g') = ?`;
+      salesParams.push(houseNameKey);
     }
     if (fromDate) {
       salesSql += ` AND DATE(ohs.created_at) >= ?`;
@@ -200,8 +203,8 @@ export async function GET(req: NextRequest) {
     const paymentParams: any[] = [];
 
     if (houseName && houseName !== 'all') {
-      paymentsSql += ` AND php.house_name = ?`;
-      paymentParams.push(houseName);
+      paymentsSql += ` AND regexp_replace(php.house_name, '\\s+', ' ', 'g') = ?`;
+      paymentParams.push(houseNameKey);
     }
     if (fromDate) {
       paymentsSql += ` AND DATE(php.created_at) >= ?`;
@@ -401,7 +404,7 @@ export async function GET(req: NextRequest) {
           (act.product_name && act.product_name.toLowerCase().includes(q)) ||
           (act.serial_number && act.serial_number.toLowerCase().includes(q)) ||
           (act.sku && act.sku.toLowerCase().includes(q)) ||
-          (act.house_name && act.house_name.toLowerCase().includes(q)) ||
+          (act.house_name && act.house_name.replace(/\s+/g, ' ').toLowerCase().includes(q)) ||
           (act.staff_name && act.staff_name.toLowerCase().includes(q)) ||
           (act.payment_method && act.payment_method.toLowerCase().includes(q)) ||
           (act.notes && act.notes.toLowerCase().includes(q))
@@ -491,7 +494,7 @@ export async function GET(req: NextRequest) {
     // Fetch House profile if specific house selected
     let houseInfo: any = null;
     if (houseName && houseName !== 'all') {
-      houseInfo = await queryOne<any>(`SELECT * FROM partner_houses WHERE name = ?`, [houseName]);
+      houseInfo = await queryOne<any>(`SELECT * FROM partner_houses WHERE regexp_replace(name, '\\s+', ' ', 'g') = ?`, [houseNameKey]);
       if (!houseInfo) {
         const found = purchaseItems[0] || salesItems[0] || paymentRecords[0];
         if (found) {

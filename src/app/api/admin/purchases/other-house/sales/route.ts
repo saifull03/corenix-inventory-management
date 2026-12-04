@@ -306,7 +306,37 @@ export async function POST(req: NextRequest) {
           user.id || 1,
         ]
       );
-      insertedIds.push(insertResult.insertId);
+      const newSaleId = (insertResult as any).insertId;
+      if (!newSaleId) {
+        // A line failed to save — roll back this invoice's earlier lines and
+        // reverse their stock flips (the same reversal as deleting a sale),
+        // then fail loudly instead of silently standing a partial invoice.
+        for (let j = 0; j < insertedIds.length; j++) {
+          const prev = items[j];
+          if (prev.serialNumber) {
+            await query(
+              `UPDATE product_serials SET status = 'available', updated_at = NOW() WHERE serial_number = ? AND branch_id = ? AND status = 'sold'`,
+              [prev.serialNumber, branchId]
+            );
+            await query(
+              `UPDATE other_house_purchases SET status = 'in_stock', updated_at = NOW() WHERE serial_number = ? AND branch_id = ? AND status = 'sold'`,
+              [prev.serialNumber, branchId]
+            );
+            if (prev.productId) {
+              await query(
+                `UPDATE inventory SET quantity = quantity + 1, updated_at = NOW() WHERE product_id = ? AND branch_id = ?`,
+                [prev.productId, branchId]
+              );
+            }
+          }
+        }
+        await query(`DELETE FROM other_house_sales WHERE invoice_no = ?`, [invoiceNo]);
+        return NextResponse.json(
+          { success: false, error: 'Failed to save every product on this invoice — nothing was recorded. Please try again.' },
+          { status: 500 }
+        );
+      }
+      insertedIds.push(newSaleId);
 
       // Deduct stock: mark this serial sold and decrement branch inventory
       const serialMatch = await queryOne<any>(
@@ -549,6 +579,15 @@ export async function DELETE(req: NextRequest) {
     if (current.serial_number && current.branch_id) {
       await query(
         `UPDATE product_serials SET status = 'available', updated_at = NOW() WHERE serial_number = ? AND branch_id = ? AND status = 'sold'`,
+        [current.serial_number, current.branch_id]
+      );
+    }
+
+    // Flip the source other-house purchase back to in_stock (a sale marks it
+    // 'sold'; deleting the sale must make the stock sellable again)
+    if (current.serial_number && current.branch_id) {
+      await query(
+        `UPDATE other_house_purchases SET status = 'in_stock', updated_at = NOW() WHERE serial_number = ? AND branch_id = ? AND status = 'sold'`,
         [current.serial_number, current.branch_id]
       );
     }
