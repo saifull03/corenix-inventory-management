@@ -129,6 +129,13 @@ function PurchasesContent() {
   const ledgerClosingBalance = ledgerPrintRows.length > 0
     ? Number(ledgerPrintRows[ledgerPrintRows.length - 1].running_balance || 0)
     : Number(ledgerData?.summary?.netBalance ?? 0);
+  const fmtStmtDate = (d?: string) => {
+    if (!d) return '';
+    const dt = new Date(d.includes('T') ? d : d + 'T00:00:00');
+    if (isNaN(dt.getTime())) return d;
+    return `${String(dt.getDate()).padStart(2, '0')}-${dt.toLocaleString('en-US', { month: 'short' })}-${String(dt.getFullYear()).slice(2)}`;
+  };
+  const ledgerPeriodText = `${ledgerStartDate ? fmtStmtDate(ledgerStartDate) : 'Beginning'} to ${ledgerEndDate ? fmtStmtDate(ledgerEndDate) : 'Present'}`;
   const [loadingLedger, setLoadingLedger] = useState(false);
   const [ledgerViewMode, setLedgerViewMode] = useState<'summary' | 'daily' | 'transactions'>('daily');
   const [expandedDays, setExpandedDays] = useState<Record<string, boolean>>({});
@@ -4778,6 +4785,30 @@ function PurchasesContent() {
                   page-break-inside: avoid !important;
                   break-inside: avoid !important;
                 }
+                .ref-ledger-table {
+                  width: 100% !important;
+                  border-collapse: collapse !important;
+                  font-size: 8pt !important;
+                  line-height: 1.3 !important;
+                }
+                .ref-ledger-table th, .ref-ledger-table td {
+                  border: 1px solid #64748b !important;
+                  padding: 4px 6px !important;
+                  color: #000000 !important;
+                  vertical-align: top !important;
+                }
+                .ref-ledger-table thead th {
+                  background-color: #e2e8f0 !important;
+                  font-weight: 700 !important;
+                }
+                .ref-ledger-table tbody tr {
+                  page-break-inside: avoid !important;
+                  break-inside: avoid !important;
+                }
+                .ref-ledger-table .total-row td {
+                  background-color: #e2e8f0 !important;
+                  font-weight: 800 !important;
+                }
                 .avoid-page-break {
                   page-break-inside: avoid !important;
                   break-inside: avoid !important;
@@ -4785,44 +4816,58 @@ function PurchasesContent() {
               }
             `}</style>
 
-            {/* 1. REPORT HEADER — company block, reference statement format */}
-            <div className="border-2 border-slate-900 text-center avoid-page-break">
-              <div className="text-[16pt] font-black uppercase tracking-wide text-slate-900 pt-2 leading-none">{siteName}</div>
-              <div className="text-[8pt] text-slate-700 mt-1">Sector 3, Uttara Model Town, Dhaka-1230, Bangladesh</div>
-              <div className="text-[8pt] text-slate-700 pb-1.5">Mobile: +880 9600-267364 | Email: support@corenix.com.bd</div>
-              <div className="border-t border-slate-900 py-1 text-[10pt] font-black uppercase tracking-widest text-slate-900">Partner House Ledger Statement</div>
-            </div>
-
-{/* 2. PARTY INFORMATION — party on the left, period + opening/closing balance on the right */}
-            <div className="border border-slate-900 border-t-0 grid grid-cols-2 avoid-page-break mb-2">
-              <div className="p-2 border-r border-slate-900 text-[8.5pt] leading-relaxed">
-                <div><span className="font-bold text-slate-900">Party Name</span><span className="text-slate-500"> : </span><span className="font-black text-slate-900">{ledgerData?.house?.name || ledgerHouseFilter || 'All Partner Houses'}</span></div>
-                <div><span className="font-bold text-slate-900">Address</span><span className="text-slate-500"> : </span><span className="text-slate-800">{ledgerData?.house?.address || '—'}</span></div>
-                <div><span className="font-bold text-slate-900">Phone</span><span className="text-slate-500"> : </span><span className="text-slate-800 font-mono">{ledgerData?.house?.phone || '—'}</span>{ledgerData?.house?.contact_person ? <span className="text-slate-700"> (Attn: {ledgerData.house.contact_person})</span> : null}</div>
+            {/* STATEMENT — single framed layout, exactly like the reference:
+                company block, party block, then the Debit/Credit/Balance table */}
+            <div className="border-2 border-slate-900 avoid-page-break">
+              {/* Company block */}
+              <div className="text-center pt-2 pb-2 px-3">
+                <div className="text-[15pt] font-black text-slate-900 leading-tight">{siteName}</div>
+                <div className="text-[8pt] text-slate-700 mt-0.5">Sector 3, Uttara Model Town, Dhaka-1230, Bangladesh</div>
+                <div className="text-[8pt] text-slate-700">Mobile: +880 9600-267364 | Email: support@corenix.com.bd</div>
               </div>
-              <div className="p-2 text-[8.5pt] leading-relaxed">
-                <table className="w-full">
-                  <tbody>
-                    <tr>
-                      <td className="font-bold text-slate-900 w-32 py-0.5">Date</td>
-                      <td className="text-slate-800">: {ledgerStartDate ? ledgerStartDate : 'Beginning'} to {ledgerEndDate ? ledgerEndDate : 'Present'}</td>
-                    </tr>
-                    <tr>
-                      <td className="font-bold text-slate-900 py-0.5">Opening Balance</td>
-                      <td className="text-slate-900 font-semibold">: ৳{Math.abs(Number(ledgerData?.openingBalance || 0)).toLocaleString()} {Number(ledgerData?.openingBalance || 0) > 0 ? 'Dr' : Number(ledgerData?.openingBalance || 0) < 0 ? 'Cr' : ''}</td>
-                    </tr>
-                    <tr>
-                      <td className="font-bold text-slate-900 py-0.5">Closing Balance</td>
-                      <td className="text-slate-900 font-black">: ৳{Math.abs(ledgerClosingBalance).toLocaleString()} {ledgerClosingBalance > 0 ? 'Dr' : ledgerClosingBalance < 0 ? 'Cr' : ''}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
 
-            {/* 3. TRANSACTION TABLE — Type | Date | Voucher No | Particular | Debit | Credit | Balance */}
-            <div className="mb-2">
-              <table className="ledger-report-table">
+              {/* Party block: party details left, date + balances right */}
+              <div className="grid grid-cols-2 border-t border-slate-900">
+                <div className="border-r border-slate-900 p-2">
+                  <table className="w-full text-[8.5pt] leading-relaxed">
+                    <tbody>
+                      <tr>
+                        <td className="font-bold text-slate-900 w-24 align-top py-0.5">Party Name</td>
+                        <td className="font-black text-slate-900 py-0.5">{ledgerData?.house?.name || ledgerHouseFilter || 'All Partner Houses'}</td>
+                      </tr>
+                      <tr>
+                        <td className="font-bold text-slate-900 align-top py-0.5">Address</td>
+                        <td className="text-slate-800 py-0.5">{ledgerData?.house?.address || '—'}</td>
+                      </tr>
+                      <tr>
+                        <td className="font-bold text-slate-900 align-top py-0.5">Phone</td>
+                        <td className="text-slate-800 py-0.5">{ledgerData?.house?.phone || '—'}{ledgerData?.house?.contact_person ? ` (Attn: ${ledgerData.house.contact_person})` : ''}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div className="p-2">
+                  <table className="w-full text-[8.5pt] leading-relaxed">
+                    <tbody>
+                      <tr>
+                        <td className="font-bold text-slate-900 w-28 py-0.5">Date</td>
+                        <td className="text-slate-800 py-0.5">{ledgerPeriodText}</td>
+                      </tr>
+                      <tr>
+                        <td className="font-bold text-slate-900 py-0.5">Opening Bal</td>
+                        <td className="text-slate-900 py-0.5">{Math.abs(Number(ledgerData?.openingBalance || 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {Number(ledgerData?.openingBalance || 0) > 0 ? 'Dr' : Number(ledgerData?.openingBalance || 0) < 0 ? 'Cr' : ''}</td>
+                      </tr>
+                      <tr>
+                        <td className="font-bold text-slate-900 py-0.5">Closing Bal</td>
+                        <td className="text-slate-900 font-bold py-0.5">{Math.abs(ledgerClosingBalance).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {ledgerClosingBalance > 0 ? 'Dr' : ledgerClosingBalance < 0 ? 'Cr' : ''}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Transaction table */}
+              <table className="ref-ledger-table">
                 <thead>
                   <tr>
                     <th style={{ width: '10%' }}>Type</th>
@@ -4847,13 +4892,11 @@ function PurchasesContent() {
                       || '';
                     return (
                       <tr key={act.id}>
-                        <td className="font-bold whitespace-nowrap text-[7.5pt]">{typeLabel}</td>
-                        <td className="whitespace-nowrap font-mono text-[7.5pt]">
-                          {new Date(act.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' })}
-                        </td>
-                        <td className="font-mono font-bold text-[7.5pt]">{act.doc_no}</td>
+                        <td className="font-bold whitespace-nowrap">{typeLabel}</td>
+                        <td className="whitespace-nowrap font-mono">{fmtStmtDate(act.date)}</td>
+                        <td className="font-mono font-bold">{act.doc_no}</td>
                         <td>
-                          <div className="font-semibold text-[7.5pt]">{act.product_name || act.title}</div>
+                          <div className="font-semibold">{act.product_name || act.title}</div>
                           {act.serial_number && (
                             <div className="font-mono text-[6.5pt] text-slate-700">SN: {act.serial_number}</div>
                           )}
@@ -4863,60 +4906,27 @@ function PurchasesContent() {
                             </div>
                           )}
                         </td>
-                        <td className="text-right font-mono font-semibold text-[7.5pt]">
-                          {Number(act.debit || 0) > 0 ? Number(act.debit).toLocaleString() : '0'}
-                        </td>
-                        <td className="text-right font-mono font-semibold text-[7.5pt]">
-                          {Number(act.credit || 0) > 0 ? Number(act.credit).toLocaleString() : '0'}
-                        </td>
-                        <td className="text-right font-mono font-bold text-[7.5pt] whitespace-nowrap">
-                          {Math.abs(Number(act.running_balance || 0)).toLocaleString()} {Number(act.running_balance || 0) > 0 ? 'Dr' : Number(act.running_balance || 0) < 0 ? 'Cr' : ''}
+                        <td className="text-right font-mono">{Number(act.debit || 0) > 0 ? Number(act.debit).toLocaleString() : '0'}</td>
+                        <td className="text-right font-mono">{Number(act.credit || 0) > 0 ? Number(act.credit).toLocaleString() : '0'}</td>
+                        <td className="text-right font-mono font-bold whitespace-nowrap">
+                          {Math.abs(Number(act.running_balance || 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {Number(act.running_balance || 0) > 0 ? 'Dr.' : Number(act.running_balance || 0) < 0 ? 'Cr.' : ''}
                         </td>
                       </tr>
                     );
                   })}
-                </tbody>
-                <tfoot>
-                  <tr className="font-black">
-                    <td colSpan={4} className="text-right uppercase tracking-wider text-[8pt] border-t-2 border-slate-900 py-1 pr-2">Total</td>
-                    <td className="text-right font-mono text-[8pt] border-t-2 border-slate-900 py-1">{ledgerTotalDebit.toLocaleString()}</td>
-                    <td className="text-right font-mono text-[8pt] border-t-2 border-slate-900 py-1">{ledgerTotalCredit.toLocaleString()}</td>
-                    <td className="text-right font-mono text-[8pt] border-t-2 border-slate-900 py-1 whitespace-nowrap">{Math.abs(ledgerClosingBalance).toLocaleString()} {ledgerClosingBalance > 0 ? 'Dr' : ledgerClosingBalance < 0 ? 'Cr' : ''}</td>
+                  <tr className="total-row">
+                    <td colSpan={3}></td>
+                    <td>Total</td>
+                    <td className="text-right font-mono">{ledgerTotalDebit.toLocaleString()}</td>
+                    <td className="text-right font-mono">{ledgerTotalCredit.toLocaleString()}</td>
+                    <td className="text-right font-mono whitespace-nowrap">{Math.abs(ledgerClosingBalance).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {ledgerClosingBalance > 0 ? 'Dr.' : ledgerClosingBalance < 0 ? 'Cr.' : ''}</td>
                   </tr>
-                </tfoot>
+                </tbody>
               </table>
             </div>
 
-{/* 5. DUAL / TRIPLE SIGNATURES & OFFICIAL SEAL (KEPT AT BOTTOM) */}
-            <div className="avoid-page-break mt-6 pt-4">
-              <div className="grid grid-cols-3 gap-6 text-center text-[7.5pt] text-slate-800">
-                <div>
-                  <div className="h-10 border-b border-slate-400 mb-1"></div>
-                  <div className="font-bold uppercase tracking-wider">Prepared By (Store Executive)</div>
-                  <div className="text-slate-500 text-[6.5pt]">Store Executive / POS Officer</div>
-                </div>
-                <div>
-                  <div className="h-10 border-b border-slate-400 mb-1"></div>
-                  <div className="font-bold uppercase tracking-wider">Checked & Approved (Accounts)</div>
-                  <div className="text-slate-500 text-[6.5pt]">Accounts & Finance Manager</div>
-                </div>
-                <div>
-                  <div className="h-10 border-b border-slate-400 mb-1"></div>
-                  <div className="font-bold uppercase tracking-wider">Partner House Seal & Signature</div>
-                  <div className="text-slate-500 text-[6.5pt]">Recipient Signature & Date</div>
-                </div>
-              </div>
+</div>
 
-              {/* 6. DOCUMENT FOOTER */}
-              <div className="flex justify-between items-center text-[6.5pt] text-slate-500 mt-5 pt-1 border-t border-slate-300 font-mono">
-                <span>{siteName} ERP — B2B Partner House Accounting Engine</span>
-                <span>Confidential Official Accounting Statement</span>
-                <span>Printed: {new Date().toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' })}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* ============================================================== */}
           {/* SCREEN-ONLY INTERACTIVE MODAL UI                               */}
           {/* (Hidden completely when printing, full rich web UX for user)   */}
           {/* ============================================================== */}
