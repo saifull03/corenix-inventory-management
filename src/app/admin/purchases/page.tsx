@@ -513,10 +513,13 @@ export default function PurchasesPage() {
       <style jsx global>{`
         * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         @media print {
-          /* margin: 0 is deliberate: with no @page margin box, Chrome/Edge
-             cannot draw their date/title/URL/page-number header-footer at
-             all. The document carries its own padding as the page margin. */
-          @page { size: A4 portrait; margin: 0; }
+          /* Top/side margins stay 0: with no margin box there, Chrome/Edge
+             cannot draw their date/title header-footer. The bottom margin
+             exists only to hold our own page counter ("1 / 1") in the
+             @bottom-center margin box — automatic on every page. */
+          @page { size: A4 portrait; margin: 0 0 12mm 0;
+            @bottom-center { content: counter(page) ' / ' counter(pages); font-family: Arial, sans-serif; font-size: 11px; color: #444444; }
+          }
           html, body { width: 100%; height: 100%; margin: 0 !important; padding: 0 !important; background: #ffffff !important; }
           body * { visibility: hidden !important; background: transparent !important; background-color: transparent !important; box-shadow: none !important; }
           /* Root cause of the phantom second page: visibility:hidden keeps
@@ -529,13 +532,13 @@ export default function PurchasesPage() {
           body div, body main, body section, body article { min-height: 0 !important; }
           header, aside, nav, footer { display: none !important; }
           #pp-print-area, #pp-print-area * { visibility: visible !important; }
-          #pp-print-area { position: absolute !important; left: 0; top: 0; width: 100%; margin: 0 !important; box-shadow: none !important; min-height: 297mm; min-height: 100vh; display: block !important; background: #ffffff !important; }
-          /* The print area is a full-page opaque white sheet (@page margin is
-             0, so 297mm is exactly one A4 page — verified no second page).
-             This is what guarantees the whole page is white: the app shell's
-             own page background is light gray (body { background: var(--bg) },
-             --bg = #f1f5f9 in globals.css), and before this it painted the
-             page area outside/below the invoice content box. */
+          #pp-print-area { position: absolute !important; left: 0; top: 0; width: 100%; margin: 0 !important; box-shadow: none !important; min-height: 100vh; display: block !important; background: #ffffff !important; }
+          /* The print area is a full-page opaque white sheet (min-height:
+             100vh = the full page area inside the @page margins — verified
+             no second page). This is what guarantees the whole page is
+             white: the app shell's own page background is light gray
+             (body { background: var(--bg) } in globals.css), and before
+             this it painted the page area outside/below the invoice box. */
           #pp-print-area::before { content: ''; position: fixed; inset: 0; background: #ffffff; z-index: -1; }
           /* The ::before above is a fixed full-page white backdrop printed on
              every page behind the document — an independent guarantee that
