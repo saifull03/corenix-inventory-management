@@ -49,30 +49,6 @@ type FormLine = {
   serials: string[]; quantity: number; unitCost: number; unitPrice: number; costPrice: number; warranty: string;
 };
 
-// Group an invoice's unit lines by product for display: the product row
-// carries qty/unit/amount, and every unit's serial lists under its name.
-function groupLines(lines: Line[]) {
-  const groups: { name: string; sub: string; qty: number; unit: number; amount: number; serials: string[] }[] = [];
-  const byKey = new Map<string, number>();
-  for (const l of lines || []) {
-    const unit = Number(l.unit_cost != null ? l.unit_cost : l.unit_price || 0);
-    const key = `${l.product_name}|${unit}`;
-    if (!byKey.has(key)) {
-      byKey.set(key, groups.length);
-      groups.push({
-        name: l.product_name,
-        sub: [l.product_brand, l.product_category, l.product_model].filter(Boolean).join(' · '),
-        qty: 0, unit, amount: 0, serials: [],
-      });
-    }
-    const g = groups[byKey.get(key)!];
-    g.qty += Number(l.quantity || 1);
-    g.amount += Number(l.total_cost != null ? l.total_cost : l.total_amount || 0);
-    if (l.serial_number) g.serials.push(l.serial_number);
-  }
-  return groups;
-}
-
 const tk = (n: any) => '৳' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 const tk2 = (n: any) => '৳' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtDate = (d: any) => (d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
@@ -82,6 +58,26 @@ const fmtStmtDate = (d: any) => {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   return `${String(dt.getDate()).padStart(2, '0')}-${months[dt.getMonth()]}-${String(dt.getFullYear()).slice(2)}`;
 };
+
+// A purchase line holds its quantity plus every unit's serial as a list.
+// Expand that field for display: a stored list, a range (GEN-X-001-010),
+// or a single serial.
+function expandSerials(serialField: string | null | undefined, qty: number): string[] {
+  const raw = String(serialField || '').trim();
+  if (!raw) return [];
+  if (raw.includes(',')) return raw.split(',').map((s) => s.trim()).filter(Boolean);
+  const m = raw.match(/^(.*-)(\d+)-(\d+)$/);
+  if (m) {
+    const start = parseInt(m[2], 10);
+    const end = parseInt(m[3], 10);
+    if (end - start + 1 === qty && qty > 1) {
+      const width = m[2].length;
+      return Array.from({ length: qty }, (_, i) => `${m[1]}${String(start + i).padStart(width, '0')}`);
+    }
+  }
+  return [raw];
+}
+
 const blankLine = (): FormLine => ({
   productId: null, productName: '', brand: '', category: '', model: '', serials: [''],
   quantity: 1, unitCost: 0, unitPrice: 0, costPrice: 0, warranty: '1 Year Official Warranty',
@@ -299,8 +295,8 @@ export default function PurchasesPage() {
                     </td>
                     <td className="px-4 py-3 font-medium text-slate-700">{inv.house_name}</td>
                     <td className="px-4 py-3 text-slate-500">
-                      {groupLines(inv.lines || []).length} product{groupLines(inv.lines || []).length === 1 ? '' : 's'} · {inv.line_count} unit{inv.line_count === 1 ? '' : 's'}
-                      <div className="text-xs text-slate-400 truncate max-w-[240px]">{groupLines(inv.lines || []).map((g) => `${g.name} ×${g.qty}`).join(', ')}</div>
+                      {inv.line_count} product{inv.line_count === 1 ? '' : 's'}
+                      <div className="text-xs text-slate-400 truncate max-w-[240px]">{[...new Set((inv.lines || []).map((l) => l.product_name))].join(', ')}</div>
                     </td>
                     <td className="px-4 py-3 text-right font-semibold">{tk(inv.total_amount)}</td>
                     <td className="px-4 py-3 text-right text-emerald-600">{tk(inv.paid_amount)}</td>
@@ -564,25 +560,30 @@ function InvoiceViewModal({ data, siteName, canManage, onClose, onPay, onDelete,
                 </tr>
               </thead>
               <tbody>
-                {groupLines(lines).map((g, gi) => (
-                  <tr key={gi} className="border-t border-slate-100 align-top">
-                    <td className="px-3 py-2">
-                      <div className="font-medium">{g.name}</div>
-                      <div className="text-xs text-slate-400">{g.sub}</div>
-                      {g.serials.length > 0 && (
-                        <div className="mt-1 space-y-0.5">
-                          {g.serials.map((s, si) => (
-                            <div key={si} className="text-xs font-mono text-slate-500">{si + 1}. {s}</div>
-                          ))}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 text-slate-400 text-xs">{g.serials.length} serial{g.serials.length === 1 ? '' : 's'}</td>
-                    <td className="px-3 py-2 text-right">{g.qty}</td>
-                    <td className="px-3 py-2 text-right">{tk(g.unit)}</td>
-                    <td className="px-3 py-2 text-right font-semibold">{tk(g.amount)}</td>
-                  </tr>
-                ))}
+                {lines.map((l) => {
+                  const serials = expandSerials(l.serial_number, Number(l.quantity || 1));
+                  const unit = Number(l.unit_cost != null ? l.unit_cost : l.unit_price || 0);
+                  const amount = Number(l.total_cost != null ? l.total_cost : l.total_amount || 0);
+                  return (
+                    <tr key={l.id} className="border-t border-slate-100 align-top">
+                      <td className="px-3 py-2">
+                        <div className="font-medium">{l.product_name}</div>
+                        <div className="text-xs text-slate-400">{[l.product_brand, l.product_category, l.product_model].filter(Boolean).join(' · ')}</div>
+                        {serials.length > 0 && (
+                          <div className="mt-1 space-y-0.5">
+                            {serials.map((s, si) => (
+                              <div key={si} className="text-xs text-slate-500">Serial {si + 1}: <span className="font-mono">{s}</span></div>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-slate-400 text-xs">{serials.length} serial{serials.length === 1 ? '' : 's'}</td>
+                      <td className="px-3 py-2 text-right">{l.quantity}</td>
+                      <td className="px-3 py-2 text-right">{tk(unit)}</td>
+                      <td className="px-3 py-2 text-right font-semibold">{tk(amount)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -1164,21 +1165,26 @@ function InvoicePrint({ doc, siteName }: any) {
           </tr>
         </thead>
         <tbody>
-          {groupLines(lines).map((g, i) => (
-            <tr key={i}>
-              <td style={{ ...printCell, verticalAlign: 'top' }}>{i + 1}</td>
-              <td style={printCell}>
-                <div style={{ fontWeight: 600 }}>{g.name}</div>
-                {g.serials.map((s, si) => (
-                  <div key={si} style={{ fontSize: '11px', color: '#333' }}>{si + 1}. {s}</div>
-                ))}
-              </td>
-              <td style={{ ...printCell, verticalAlign: 'top' }}>{g.serials.length} serial{g.serials.length === 1 ? '' : 's'}</td>
-              <td style={{ ...printCell, textAlign: 'right', verticalAlign: 'top' }}>{g.qty}</td>
-              <td style={{ ...printCell, textAlign: 'right', verticalAlign: 'top' }}>{tk2(g.unit)}</td>
-              <td style={{ ...printCell, textAlign: 'right', verticalAlign: 'top' }}>{tk2(g.amount)}</td>
-            </tr>
-          ))}
+          {lines.map((l, i) => {
+            const serials = expandSerials(l.serial_number, Number(l.quantity || 1));
+            const unit = Number(l.unit_cost != null ? l.unit_cost : l.unit_price || 0);
+            const amount = Number(l.total_cost != null ? l.total_cost : l.total_amount || 0);
+            return (
+              <tr key={l.id}>
+                <td style={{ ...printCell, verticalAlign: 'top' }}>{i + 1}</td>
+                <td style={printCell}>
+                  <div style={{ fontWeight: 600 }}>{l.product_name}{l.product_brand ? ` (${l.product_brand})` : ''}</div>
+                  {serials.map((s, si) => (
+                    <div key={si} style={{ fontSize: '11px', color: '#333' }}>Serial {si + 1}: {s}</div>
+                  ))}
+                </td>
+                <td style={{ ...printCell, verticalAlign: 'top' }}>{serials.length} serial{serials.length === 1 ? '' : 's'}</td>
+                <td style={{ ...printCell, textAlign: 'right', verticalAlign: 'top' }}>{l.quantity}</td>
+                <td style={{ ...printCell, textAlign: 'right', verticalAlign: 'top' }}>{tk2(unit)}</td>
+                <td style={{ ...printCell, textAlign: 'right', verticalAlign: 'top' }}>{tk2(amount)}</td>
+              </tr>
+            );
+          })}
           <tr>
             <td style={{ ...printCell, textAlign: 'right', fontWeight: 700 }} colSpan={5}>Total</td>
             <td style={{ ...printCell, textAlign: 'right', fontWeight: 700 }}>{tk2(inv.total_amount)}</td>
