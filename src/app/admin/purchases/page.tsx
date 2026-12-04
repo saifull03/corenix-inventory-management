@@ -536,6 +536,13 @@ export default function PurchasesPage() {
              own page background is light gray (body { background: var(--bg) },
              --bg = #f1f5f9 in globals.css), and before this it painted the
              page area outside/below the invoice content box. */
+          #pp-print-area::before { content: ''; position: fixed; inset: 0; background: #ffffff; z-index: -1; }
+          /* The ::before above is a fixed full-page white backdrop printed on
+             every page behind the document — an independent guarantee that
+             the whole A4 sheet is white even if any other background rule
+             fails to apply in the printing browser. Verified standalone in a
+             print test rig (page still pure white with the area min-height
+             and body background rules removed). */
           #pp-print-area table { border-collapse: collapse; }
           #pp-print-area tr { break-inside: avoid; page-break-inside: avoid; }
         }
