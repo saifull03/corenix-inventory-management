@@ -1190,7 +1190,7 @@ function PurchasesContent() {
             <span>Purchases, Partner Sourcing & House Sales</span>
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Procure stock from brand distributors, source from market houses on lend, or sell/lend out hardware units to partner houses (সহযোগী হাউস থেকে ক্রয় ও বিক্রয়).
+            Procure stock from brand distributors, source from market houses on lend, or sell/lend out hardware units to partner houses.
           </p>
         </div>
 
@@ -1207,7 +1207,7 @@ function PurchasesContent() {
               className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center gap-2 shadow-md shadow-purple-500/20 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />
-              <span>+ Add New House (নতুন হাউস)</span>
+              <span>+ Add New House</span>
             </button>
           )}
 
@@ -1217,7 +1217,7 @@ function PurchasesContent() {
             className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-navy-950 font-bold text-xs flex items-center gap-2 shadow-md shadow-amber-500/20 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
           >
             <ArrowDownLeft className="w-4 h-4 text-navy-950" />
-            <span>+ Purchase from House (হাউস ক্রয়)</span>
+            <span>+ Purchase from House</span>
           </button>
 
           {/* Option 3: Sell Product to Partner House - Store Manager + Managers */}
@@ -1229,7 +1229,7 @@ function PurchasesContent() {
             className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center gap-2 shadow-md shadow-emerald-500/20 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
           >
             <ArrowUpRight className="w-4 h-4" />
-            <span>+ Sell to House (হাউসে বিক্রয়)</span>
+            <span>+ Sell to House</span>
           </button>
 
           {/* Option 4: Seeing Ledger to the House - Accounts Manager, Admin, HR only */}
@@ -1239,7 +1239,7 @@ function PurchasesContent() {
               className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-700 to-cyan-700 hover:from-teal-600 hover:to-cyan-600 text-white font-bold text-xs flex items-center gap-2 shadow-md shadow-teal-500/20 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
             >
               <BookOpen className="w-4 h-4" />
-              <span>House Ledger & Statement (লেজার খতিয়ান)</span>
+              <span>House Ledger & Statement</span>
             </button>
           )}
         </div>
@@ -1269,7 +1269,7 @@ function PurchasesContent() {
             }`}
           >
             <ArrowDownLeft className="w-4 h-4 text-amber-500" />
-            <span>Purchases from House (ক্রয় / ধার আনা)</span>
+            <span>Purchases from House</span>
             {otherHouseMetrics.lend_count > 0 && (
               <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-500 text-navy-950 font-black">
                 {otherHouseMetrics.lend_count}
@@ -1286,7 +1286,7 @@ function PurchasesContent() {
             }`}
           >
             <ArrowUpRight className="w-4 h-4 text-emerald-500" />
-            <span>Selling to Houses (হাউসে বিক্রয় / লেন্ড)</span>
+            <span>Selling to Houses</span>
             {otherHouseSalesMetrics.lend_count > 0 && (
               <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-emerald-500 text-white font-black">
                 {otherHouseSalesMetrics.lend_count}
@@ -1369,7 +1369,7 @@ function PurchasesContent() {
             {/* CRITICAL: Active On Lend Metric */}
             <div className="p-4 rounded-2xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 shadow-xs">
               <div className="flex items-center justify-between text-amber-700 dark:text-amber-400 text-xs font-semibold">
-                <span>Currently On Lend (ধার / বাকি)</span>
+                <span>Currently On Lend</span>
                 <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
               </div>
               <span className="text-2xl font-black text-amber-700 dark:text-amber-400 mt-1 block">
@@ -1383,7 +1383,7 @@ function PurchasesContent() {
             {/* CRITICAL: Paid & Cleared Metric */}
             <div className="p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60 shadow-xs">
               <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400 text-xs font-semibold">
-                <span>Paid & Cleared (পরিশোধিত)</span>
+                <span>Paid & Cleared</span>
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               </div>
               <span className="text-2xl font-black text-emerald-700 dark:text-emerald-400 mt-1 block">
@@ -1400,7 +1400,7 @@ function PurchasesContent() {
               className="p-4 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-xs cursor-pointer hover:border-purple-500/60 transition-all group"
             >
               <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold">
-                <span>Partner Houses (সহযোগী দোকান)</span>
+                <span>Partner Houses</span>
                 <Building2 className="w-4 h-4 text-purple-500 group-hover:scale-110 transition-transform" />
               </div>
               <span className="text-2xl font-black text-purple-600 dark:text-purple-400 mt-1 block">
@@ -1639,7 +1639,7 @@ function PurchasesContent() {
                               <div className="space-y-1">
                                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
                                   <AlertTriangle className="w-3 h-3 text-amber-500" />
-                                  <span>On Lend (ধার / বাকি)</span>
+                                  <span>On Lend</span>
                                 </span>
                                 <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 block">
                                   ৳{Number(oh.due_amount).toLocaleString()} Due
@@ -1741,7 +1741,7 @@ function PurchasesContent() {
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <ArrowUpRight className="w-5 h-5 text-emerald-500" />
-                <span>Selling to Partner Houses (অন্য দোকানে বিক্রয় ও ধার প্রদান)</span>
+                <span>Selling to Partner Houses</span>
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Deliver or lend hardware units from branch stock to market partner shops with serial numbers, printable delivery challans, and receivable balance tracking.
@@ -1754,7 +1754,7 @@ function PurchasesContent() {
                   className="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-colors"
                 >
                   <Scale className="w-3.5 h-3.5" />
-                  <span>Shop Ledger & Daily Activities (দৈনিক খতিয়ান)</span>
+                  <span>Shop Ledger & Daily Activities</span>
                 </button>
               )}
               {activeTab === 'all' && (
@@ -1787,7 +1787,7 @@ function PurchasesContent() {
             {/* Lend Out Receivable Metric */}
             <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 shadow-xs">
               <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
-                <span>Lend Receivables (দোকান থেকে বাকি প্রাপ্য)</span>
+                <span>Lend Receivables</span>
                 <DollarSign className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               </div>
               <span className="text-2xl font-black text-emerald-700 dark:text-emerald-300 mt-1 block">
@@ -1801,7 +1801,7 @@ function PurchasesContent() {
             {/* Collected & Paid Metric */}
             <div className="p-4 rounded-2xl bg-teal-50/60 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-900/60 shadow-xs">
               <div className="flex items-center justify-between text-teal-700 dark:text-teal-400 text-xs font-semibold">
-                <span>Collected & Settled (আদায়কৃত টাকা)</span>
+                <span>Collected & Settled</span>
                 <CheckCircle2 className="w-4 h-4 text-teal-600 dark:text-teal-400" />
               </div>
               <span className="text-2xl font-black text-teal-700 dark:text-teal-400 mt-1 block">
@@ -1818,7 +1818,7 @@ function PurchasesContent() {
               className="p-4 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-xs cursor-pointer hover:border-purple-500/60 transition-all group"
             >
               <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold">
-                <span>Partner Houses (সহযোগী দোকান)</span>
+                <span>Partner Houses</span>
                 <Building2 className="w-4 h-4 text-purple-500 group-hover:scale-110 transition-transform" />
               </div>
               <span className="text-2xl font-black text-purple-600 dark:text-purple-400 mt-1 block">
@@ -1929,7 +1929,7 @@ function PurchasesContent() {
                   {filteredOtherHouseSales.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="py-12 text-center text-slate-400 font-medium">
-                        No sales to partner houses found. Click &quot;+ Sell to House (হাউসে বিক্রয়)&quot; to deliver hardware to partner shops on cash or lend.
+                        No sales to partner houses found. Click &quot;+ Sell to House&quot; to deliver hardware to partner shops on cash or lend.
                       </td>
                     </tr>
                   ) : (
@@ -2057,7 +2057,7 @@ function PurchasesContent() {
                               <div className="space-y-1">
                                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
                                   <Clock className="w-3 h-3 text-amber-500" />
-                                  <span>On Lend (ধার / বাকি)</span>
+                                  <span>On Lend</span>
                                 </span>
                                 <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 block">
                                   ৳{Number(sale.due_amount).toLocaleString()} Due
@@ -2333,7 +2333,7 @@ function PurchasesContent() {
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
-                    Procure from Other House (অন্য হাউস থেকে ক্রয়)
+                    Procure from Other House
                   </h3>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Source hardware units from market partner shops on lend or paid with exact serial numbers.
@@ -2371,7 +2371,7 @@ function PurchasesContent() {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                      Select Registered Partner House (বা নিচে নাম লিখুন)
+                      Select Registered Partner House
                     </label>
                     {hasManageAccess && (
                       <button
@@ -2403,7 +2403,7 @@ function PurchasesContent() {
                     }}
                     className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                   >
-                    <option value="">-- Choose from Registered Houses / দোকানের তালিকা ({partnerHouses.length}) --</option>
+                    <option value="">-- Choose from Registered Houses ({partnerHouses.length}) --</option>
                     {partnerHouses.map((ph) => {
                       const due = Number(ph.current_due || ph.total_lend_due || 0);
                       return (
@@ -2674,7 +2674,7 @@ function PurchasesContent() {
                       className="mt-0.5 text-amber-500"
                     />
                     <div>
-                      <span className="font-bold block text-xs">Brought in Lend (ধার / বাকিতে আনা)</span>
+                      <span className="font-bold block text-xs">Brought in Lend</span>
                       <p className="text-[10px] mt-0.5 opacity-80">
                         Item is sourced without immediate payment. Settle whenever paid; exact payment time, method, and transaction ID will be shown.
                       </p>
@@ -2697,7 +2697,7 @@ function PurchasesContent() {
                       className="mt-0.5 text-emerald-500"
                     />
                     <div>
-                      <span className="font-bold block text-xs">Paid Immediately (নগদ পরিশোধিত)</span>
+                      <span className="font-bold block text-xs">Paid Immediately</span>
                       <p className="text-[10px] mt-0.5 opacity-80">
                         Paid on the spot to other house. Immediate paid timestamp and method recorded.
                       </p>
@@ -2717,7 +2717,7 @@ function PurchasesContent() {
                         onChange={(e) => setOhPaymentMethod(e.target.value)}
                         className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none"
                       >
-                        <option value="Cash">Cash (নগদ)</option>
+                        <option value="Cash">Cash</option>
                         <option value="bKash Merchant">bKash Merchant</option>
                         <option value="Nagad">Nagad</option>
                         <option value="Bank Transfer">Bank Transfer</option>
@@ -2831,7 +2831,7 @@ function PurchasesContent() {
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
-                    Settle Other House Lend (হাওলাত / বাকি পরিশোধ)
+                    Settle Other House Lend
                   </h3>
                   <span className="text-[11px] text-slate-400 font-mono">
                     {settleModalItem.tracking_number}
@@ -2982,7 +2982,7 @@ function PurchasesContent() {
                       onChange={(e) => setSettleMethod(e.target.value)}
                       className="w-full bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-slate-900 dark:text-white focus:outline-none"
                     >
-                      <option value="Cash">Cash (নগদ)</option>
+                      <option value="Cash">Cash</option>
                       <option value="bKash Merchant">bKash Merchant</option>
                       <option value="Nagad">Nagad</option>
                       <option value="Bank Transfer">Bank Transfer</option>
@@ -3265,7 +3265,7 @@ function PurchasesContent() {
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
-                    Sell to Partner House (অন্য হাউসে বিক্রয় / লেন্ড)
+                    Sell to Partner House
                   </h3>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Deliver inventory items with exact serial numbers to partner shops on cash or lend.
@@ -3295,7 +3295,7 @@ function PurchasesContent() {
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                       <Building2 className="w-4 h-4 text-emerald-500" />
-                      <span>Buyer Partner House Details (ক্রেতা দোকান)</span>
+                      <span>Buyer Partner House Details</span>
                     </span>
                     <span className="text-[10px] text-slate-400">Select or write custom partner shop</span>
                   </div>
@@ -3304,7 +3304,7 @@ function PurchasesContent() {
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                        Select Registered Partner House (বা নিচে নাম লিখুন)
+                        Select Registered Partner House
                       </label>
                       {hasManageAccess && (
                         <button
@@ -3336,7 +3336,7 @@ function PurchasesContent() {
                       }}
                       className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
                     >
-                      <option value="">-- Choose from Registered Houses / দোকানের তালিকা ({partnerHouses.length}) --</option>
+                      <option value="">-- Choose from Registered Houses ({partnerHouses.length}) --</option>
                       {partnerHouses.map((ph) => (
                         <option key={ph.id} value={ph.name}>
                           {ph.name} {ph.phone ? `(${ph.phone})` : ''}
@@ -3399,7 +3399,7 @@ function PurchasesContent() {
 
                     <div>
                       <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Delivering Branch (স্টোর শাখা) *
+                        Delivering Branch *
                       </label>
                       {isStoreManager ? (
                         <select
@@ -3453,7 +3453,7 @@ function PurchasesContent() {
                       onChange={(e) => handleSelectProductForSale(e.target.value)}
                       className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none"
                     >
-                      <option value="">-- Choose Catalog Product / বা নিচে লিখুন --</option>
+                      <option value="">-- Choose Catalog Product --</option>
                       {catalogProducts.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name} ({p.sku}) - Retail: ৳{p.selling_price || 0}
@@ -3600,7 +3600,7 @@ function PurchasesContent() {
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5 text-xs">
                       <CreditCard className="w-4 h-4 text-emerald-500" />
-                      <span>Sale & Credit / Lend Terms (পরিশোধ বা লেন্ড)</span>
+                      <span>Sale & Credit / Lend Terms</span>
                     </span>
                     <span className="text-[10px] text-emerald-800 dark:text-emerald-400 font-semibold">
                       Total Invoiced: ৳{((parseFloat(ohsUnitPrice) || 0) * (Number(ohsQuantity) || 1)).toLocaleString()}
@@ -3624,7 +3624,7 @@ function PurchasesContent() {
                         className="mt-0.5 text-emerald-500"
                       />
                       <div>
-                        <span className="font-bold block text-xs">Delivered on Lend / Credit (ধার / বাকিতে প্রদান)</span>
+                        <span className="font-bold block text-xs">Delivered on Lend / Credit</span>
                         <p className="text-[10px] mt-0.5 opacity-80">
                           House receives goods on credit. Receivable balance added to House Ledger; settle whenever collected.
                         </p>
@@ -3647,7 +3647,7 @@ function PurchasesContent() {
                         className="mt-0.5 text-teal-500"
                       />
                       <div>
-                        <span className="font-bold block text-xs">Paid Immediately (নগদ আদায় / পরিশোধিত)</span>
+                        <span className="font-bold block text-xs">Paid Immediately</span>
                         <p className="text-[10px] mt-0.5 opacity-80">
                           Payment received on delivery. Instant settlement timestamp and transaction reference recorded.
                         </p>
@@ -3667,7 +3667,7 @@ function PurchasesContent() {
                           onChange={(e) => setOhsPaymentMethod(e.target.value)}
                           className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none"
                         >
-                          <option value="Cash">Cash (নগদ)</option>
+                          <option value="Cash">Cash</option>
                           <option value="bKash Merchant">bKash Merchant</option>
                           <option value="Nagad">Nagad</option>
                           <option value="Bank Transfer">Bank Transfer</option>
@@ -3781,7 +3781,7 @@ function PurchasesContent() {
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
-                    Collect Lend Payment (দোকান থেকে বাকি আদায়)
+                    Collect Lend Payment
                   </h3>
                   <span className="text-[11px] text-slate-400 font-mono">
                     {settleSaleModalItem.invoice_no}
@@ -3920,7 +3920,7 @@ function PurchasesContent() {
                       onChange={(e) => setSettleSaleMethod(e.target.value)}
                       className="w-full bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-slate-900 dark:text-white focus:outline-none"
                     >
-                      <option value="Cash">Cash (নগদ)</option>
+                      <option value="Cash">Cash</option>
                       <option value="bKash Merchant">bKash Merchant</option>
                       <option value="Nagad">Nagad</option>
                       <option value="Bank Transfer">Bank Transfer</option>
@@ -4189,7 +4189,7 @@ function PurchasesContent() {
                       {Number(viewSaleChallanItem.due_amount) > 0 && (
                         <tr>
                           <td colSpan={5} className="py-2 px-3 text-right text-rose-700 border-r border-slate-300">
-                            Outstanding Lend / Due (দোকান থেকে প্রাপ্য):
+                            Outstanding Lend / Due:
                           </td>
                           <td colSpan={2} className="py-2 px-3 text-right font-black text-rose-700">
                             ৳{Number(viewSaleChallanItem.due_amount).toLocaleString()}
@@ -4407,7 +4407,7 @@ function PurchasesContent() {
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
-                    Add New Partner House (নতুন সহযোগী দোকান যোগ)
+                    Add New Partner House
                   </h3>
                   <span className="text-[11px] text-slate-400">
                     Register market shop for instant lend sourcing & ledger tracking
@@ -4551,7 +4551,7 @@ function PurchasesContent() {
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
-                    Partner Houses Directory (সহযোগী দোকান তালিকা)
+                    Partner Houses Directory
                   </h3>
                   <span className="text-[11px] text-slate-400">
                     Manage market partners, view balances, and print shop statements
@@ -4768,12 +4768,9 @@ function PurchasesContent() {
               <div className="text-xs font-bold text-slate-800 tracking-normal mt-0.5 uppercase">
                 Two-Way Partner House Ledger & Statement
               </div>
-              <div className="text-[7.5pt] font-semibold text-slate-600">
-                (দৈনিক ক্রয় ও লেনদেন বিবরণী — পূর্ণাঙ্গ হিসাব খতিয়ান)
-              </div>
               <div className="flex justify-between items-center text-[7pt] text-slate-600 mt-1.5 pt-1 border-t border-slate-300 font-mono">
                 <span>Statement Period: <strong>{ledgerStartDate ? ledgerStartDate : 'Beginning'} — {ledgerEndDate ? ledgerEndDate : 'Present'}</strong></span>
-                <span>Filter: <strong>{ledgerTypeFilter !== 'all' ? ledgerTypeFilter.toUpperCase() : ledgerStatusFilter === 'lend' ? 'Outstanding Due (বাকি)' : ledgerStatusFilter === 'paid' ? 'Paid Only' : 'All Transactions'}</strong></span>
+                <span>Filter: <strong>{ledgerTypeFilter !== 'all' ? ledgerTypeFilter.toUpperCase() : ledgerStatusFilter === 'lend' ? 'Outstanding Due' : ledgerStatusFilter === 'paid' ? 'Paid Only' : 'All Transactions'}</strong></span>
                 <span>Generated: <strong>{new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}</strong></span>
               </div>
             </div>
@@ -4817,26 +4814,26 @@ function PurchasesContent() {
                   <tbody>
                     {Number(ledgerData?.openingBalance || 0) !== 0 && (
                       <tr className="bg-slate-100/80">
-                        <td className="font-sans text-slate-700 py-0.5">Opening Balance (পূর্ববর্তী জের):</td>
+                        <td className="font-sans text-slate-700 py-0.5">Opening Balance:</td>
                         <td className="text-right font-bold text-slate-900 py-0.5">
                           ৳{Math.abs(Number(ledgerData?.openingBalance || 0)).toLocaleString()} {Number(ledgerData?.openingBalance || 0) > 0 ? 'Dr' : 'Cr'}
                         </td>
                       </tr>
                     )}
                     <tr>
-                      <td className="font-sans text-slate-700 py-0.5">Purchases (ক্রয় / দেনা - Payable):</td>
+                      <td className="font-sans text-slate-700 py-0.5">Purchases:</td>
                       <td className="text-right font-bold text-slate-900 py-0.5">৳{Number(ledgerData?.summary?.totalPurchasesCost || 0).toLocaleString()}</td>
                     </tr>
                     <tr>
-                      <td className="font-sans text-slate-700 py-0.5">Sales / Lending (বিক্রয় - Receivable):</td>
+                      <td className="font-sans text-slate-700 py-0.5">Sales / Lending:</td>
                       <td className="text-right font-bold text-slate-900 py-0.5">৳{Number(ledgerData?.summary?.totalSalesAmount || 0).toLocaleString()}</td>
                     </tr>
                     <tr>
-                      <td className="font-sans text-slate-700 py-0.5">Total Cash Received (আদায়কৃত টাকা):</td>
+                      <td className="font-sans text-slate-700 py-0.5">Total Cash Received:</td>
                       <td className="text-right font-bold text-emerald-800 py-0.5">৳{Number(ledgerData?.summary?.totalSalesPaid || 0).toLocaleString()}</td>
                     </tr>
                     <tr>
-                      <td className="font-sans text-slate-700 py-0.5">Total Cash Paid to House (পরিশোধ):</td>
+                      <td className="font-sans text-slate-700 py-0.5">Total Cash Paid to House:</td>
                       <td className="text-right font-bold text-slate-800 py-0.5">৳{Number(ledgerData?.summary?.totalPurchasesPaid || 0).toLocaleString()}</td>
                     </tr>
                     {(() => {
@@ -4847,10 +4844,10 @@ function PurchasesContent() {
                       return (
                         <tr className="border-t border-slate-400 font-bold bg-slate-100">
                           <td className="font-sans text-slate-900 font-black uppercase text-[7pt] py-1">
-                            CLOSING NET BALANCE (চলতি জের):
+                            CLOSING NET BALANCE:
                           </td>
                           <td className="text-right font-black text-[8pt] text-slate-900 py-1">
-                            ৳{Math.abs(net).toLocaleString()} {isReceivable ? 'RECEIVABLE (পাওনা)' : isPayable ? 'PAYABLE (দেনা)' : 'SETTLED (০)'}
+                            ৳{Math.abs(net).toLocaleString()} {isReceivable ? 'RECEIVABLE' : isPayable ? 'PAYABLE' : 'SETTLED'}
                           </td>
                         </tr>
                       );
@@ -4863,7 +4860,7 @@ function PurchasesContent() {
             {/* 4. MAIN TRANSACTION & PAYMENT LEDGER TABLE */}
             <div className="mb-2">
               <div className="text-[7.5pt] font-black uppercase tracking-wider text-slate-900 mb-1 pb-0.5 border-b border-slate-900 flex justify-between items-center">
-                <span>TRANSACTION & PAYMENT ACTIVITIES LEDGER (লেনদেন ও খতিয়ান বিবরণী)</span>
+                <span>TRANSACTION & PAYMENT ACTIVITIES LEDGER</span>
                 <span className="font-mono font-normal text-[6.5pt] text-slate-500">All amounts in BDT (৳)</span>
               </div>
 
@@ -4886,7 +4883,7 @@ function PurchasesContent() {
                   {Number(ledgerData?.openingBalance || 0) !== 0 && (
                     <tr className="bg-slate-100/70 font-bold text-[7pt] border-b border-slate-300">
                       <td colSpan={6} className="py-1 px-2 font-bold text-slate-800 italic">
-                        ⭐ Opening Balance Brought Forward (পূর্ববর্তী প্রারম্ভিক জের)
+                        ⭐ Opening Balance Brought Forward
                       </td>
                       <td className="text-right font-mono text-[7pt]">{Number(ledgerData?.openingBalance || 0) > 0 ? `৳${Math.abs(Number(ledgerData.openingBalance)).toLocaleString()}` : '—'}</td>
                       <td className="text-right font-mono text-[7pt]">{Number(ledgerData?.openingBalance || 0) < 0 ? `৳${Math.abs(Number(ledgerData.openingBalance)).toLocaleString()}` : '—'}</td>
@@ -5034,7 +5031,7 @@ function PurchasesContent() {
                     <h3 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base flex items-center gap-2">
                       <span>Two-Way Partner House Ledger & Statement</span>
                       <span className="text-[11px] font-normal text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 px-2 py-0.5 rounded-full">
-                        ২-মুখী হিসাব খতিয়ান
+                        2-Way
                       </span>
                     </h3>
                     <span className="text-[11px] text-slate-400">
@@ -5150,10 +5147,10 @@ function PurchasesContent() {
                         className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-900 dark:text-white font-bold focus:outline-none"
                       >
                         <option value="all">All Transaction Types</option>
-                        <option value="purchases">Purchases Only (হাউস ক্রয়)</option>
-                        <option value="sales">Sales Only (হাউসে বিক্রয়)</option>
-                        <option value="payments">Payments Paid (পরিশোধ)</option>
-                        <option value="collections">Collections Received (আদায়)</option>
+                        <option value="purchases">Purchases Only</option>
+                        <option value="sales">Sales Only</option>
+                        <option value="payments">Payments Paid</option>
+                        <option value="collections">Collections Received</option>
                       </select>
                     </div>
 
@@ -5181,7 +5178,7 @@ function PurchasesContent() {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
                     <div>
                       <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">
-                        From Date (তারিখ থেকে)
+                        From Date
                       </label>
                       <input
                         type="date"
@@ -5196,7 +5193,7 @@ function PurchasesContent() {
 
                     <div>
                       <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">
-                        To Date (তারিখ পর্যন্ত)
+                        To Date
                       </label>
                       <input
                         type="date"
@@ -5303,7 +5300,7 @@ function PurchasesContent() {
                       }`}
                     >
                       <Calendar className="w-3.5 h-3.5" />
-                      <span>1. Day-by-Day Ledger (দৈনিক খতিয়ান)</span>
+                      <span>1. Day-by-Day Ledger</span>
                       {ledgerData?.groupedByDay?.length > 0 && (
                         <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-white/20 text-white">
                           {ledgerData.groupedByDay.length} Days
@@ -5321,7 +5318,7 @@ function PurchasesContent() {
                       }`}
                     >
                       <FileText className="w-3.5 h-3.5" />
-                      <span>2. Transaction-by-Transaction (বিস্তারিত লেনদেন)</span>
+                      <span>2. Transaction-by-Transaction</span>
                       {ledgerData?.activities?.length > 0 && (
                         <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-white/20 text-white">
                           {ledgerData.activities.length} Trx
@@ -5339,7 +5336,7 @@ function PurchasesContent() {
                       }`}
                     >
                       <Scale className="w-3.5 h-3.5" />
-                      <span>3. Summary & Financial Position (সারসংক্ষেপ)</span>
+                      <span>3. Summary & Financial Position</span>
                     </button>
                   </div>
 
@@ -5371,7 +5368,7 @@ function PurchasesContent() {
                       <Clock className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                       <div>
                         <span className="font-bold text-slate-900 dark:text-white text-xs">
-                          Opening Balance Brought Forward (প্রারম্ভিক ব্যালেন্স):
+                          Opening Balance Brought Forward:
                         </span>
                         <span className="text-[10px] text-slate-500 ml-1">
                           Calculated prior to {ledgerStartDate}
@@ -5385,7 +5382,7 @@ function PurchasesContent() {
                           ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                           : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
                       }`}>
-                        {Number(ledgerData.openingBalance) > 0 ? 'RECEIVABLE (পাওনা)' : 'PAYABLE (দেনা)'}
+                        {Number(ledgerData.openingBalance) > 0 ? 'RECEIVABLE' : 'PAYABLE'}
                       </span>
                     </div>
                   </div>
@@ -5633,7 +5630,6 @@ function PurchasesContent() {
                                   <div className="font-mono font-bold text-slate-900 dark:text-white">
                                     Day Closing Balance: ৳{Math.abs(group.closingBalance).toLocaleString()}{' '}
                                     <span className={group.closingBalance > 0 ? 'text-emerald-600' : group.closingBalance < 0 ? 'text-rose-600' : 'text-slate-500'}>
-                                      ({group.closingBalance > 0 ? 'RECEIVABLE / পাওনা' : group.closingBalance < 0 ? 'PAYABLE / দেনা' : 'SETTLED'})
                                     </span>
                                   </div>
                                 </div>
@@ -5672,7 +5668,7 @@ function PurchasesContent() {
                           {Number(ledgerData?.openingBalance || 0) !== 0 && (
                             <tr className="bg-slate-100/80 dark:bg-navy-900/80 font-bold">
                               <td colSpan={6} className="py-2.5 px-3 italic text-slate-800 dark:text-slate-200">
-                                ⭐ Opening Balance Brought Forward (পূর্ববর্তী প্রারম্ভিক জের)
+                                ⭐ Opening Balance Brought Forward
                               </td>
                               <td className="py-2.5 px-3 text-right font-mono">
                                 {Number(ledgerData.openingBalance) > 0 ? `৳${Math.abs(Number(ledgerData.openingBalance)).toLocaleString()}` : '—'}
@@ -5866,7 +5862,7 @@ function PurchasesContent() {
                         <div className="flex items-center justify-between text-amber-800 dark:text-amber-300 font-bold text-xs">
                           <span className="flex items-center gap-1">
                             <ArrowDownLeft className="w-4 h-4 text-amber-600" />
-                            <span>Purchases (ক্রয় / দেনা)</span>
+                            <span>Purchases</span>
                           </span>
                           <span className="text-[10px] bg-amber-200/60 dark:bg-amber-900/60 px-1.5 py-0.5 rounded font-mono">
                             {ledgerData?.summary?.totalPurchasesCount || 0} Units
@@ -5886,7 +5882,7 @@ function PurchasesContent() {
                         <div className="flex items-center justify-between text-emerald-800 dark:text-emerald-300 font-bold text-xs">
                           <span className="flex items-center gap-1">
                             <ArrowUpRight className="w-4 h-4 text-emerald-600" />
-                            <span>Sales (বিক্রয় / পাওনা)</span>
+                            <span>Sales</span>
                           </span>
                           <span className="text-[10px] bg-emerald-200/60 dark:bg-emerald-900/60 px-1.5 py-0.5 rounded font-mono">
                             {ledgerData?.summary?.totalSalesCount || 0} Units
@@ -5943,7 +5939,7 @@ function PurchasesContent() {
                                   ? 'bg-rose-600 text-white'
                                   : 'bg-slate-200 text-slate-800'
                               }`}>
-                                {isReceivable ? 'Receivable (পাওনা)' : isPayable ? 'Payable (দেনা)' : 'Settled (০)'}
+                                {isReceivable ? 'Receivable' : isPayable ? 'Payable' : 'Settled'}
                               </span>
                             </div>
                             <div className={`text-xl font-black ${
@@ -5972,7 +5968,7 @@ function PurchasesContent() {
                   <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
                     <span className="font-bold text-slate-900 dark:text-white text-xs uppercase tracking-wider flex items-center gap-1.5">
                       <Scale className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                      <span>Complete Period Accounting Summary (হিসাব বিবরণী সারসংক্ষেপ)</span>
+                      <span>Complete Period Accounting Summary</span>
                     </span>
                     <span className="font-mono text-[10px] text-slate-400">
                       Period: {ledgerStartDate || 'Beginning'} → {ledgerEndDate || 'Present'}

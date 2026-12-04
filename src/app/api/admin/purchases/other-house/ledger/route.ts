@@ -238,7 +238,7 @@ export async function GET(req: NextRequest) {
         db_id: s.id,
         activity_type: 'sale_delivery',
         category: 'sale',
-        type_display: 'SALE / বিক্রয়',
+        type_display: 'SALE',
         type_code: 'SALE',
         direction: 'receivable_increase',
         title: `Sale to House`,
@@ -283,7 +283,7 @@ export async function GET(req: NextRequest) {
         db_id: p.id,
         activity_type: 'purchase_inward',
         category: 'purchase',
-        type_display: 'PURCHASE / ক্রয়',
+        type_display: 'PURCHASE',
         type_code: 'PURCHASE',
         direction: 'payable_increase',
         title: `Purchase from House`,
@@ -330,7 +330,7 @@ export async function GET(req: NextRequest) {
         db_id: pay.id,
         activity_type: isCollection ? 'sale_collection' : 'purchase_payment',
         category: 'payment',
-        type_display: isCollection ? 'COLLECTION / আদায়' : 'PAYMENT / পরিশোধ',
+        type_display: isCollection ? 'COLLECTION' : 'PAYMENT',
         type_code: isCollection ? 'COLLECTION' : 'PAYMENT',
         direction: isCollection ? 'receivable_decrease' : 'payable_decrease',
         title: isCollection ? `Payment Received from House` : `Payment Paid to House`,
@@ -388,7 +388,7 @@ export async function GET(req: NextRequest) {
         periodPaymentsPaid += act.total_value;
       }
       act.running_balance = runningNet;
-      act.running_status = runningNet > 0 ? 'Receivable (পাওনা)' : runningNet < 0 ? 'Payable (দেনা)' : 'Settled (০)';
+      act.running_status = runningNet > 0 ? 'Receivable' : runningNet < 0 ? 'Payable' : 'Settled';
     });
 
     // Filter by Search Query if specified
