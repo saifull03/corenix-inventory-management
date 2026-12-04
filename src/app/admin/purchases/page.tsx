@@ -4150,7 +4150,7 @@ function PurchasesContent() {
       {/* Full Invoice View — every product line on the invoice + its payment history.
           The ledger's Voucher No and the list invoice numbers open this. */}
       {invoiceView && (
-        <div className="fixed inset-0 z-[95] flex items-start justify-center p-4 bg-slate-950/60 backdrop-blur-sm overflow-y-auto">
+        <div className="fixed inset-0 z-[95] flex items-start justify-center p-4 bg-slate-950/60 backdrop-blur-sm overflow-y-auto print:hidden">
           <div className="bg-white dark:bg-navy-900 w-full max-w-3xl rounded-3xl shadow-2xl overflow-hidden my-8">
             <div className="p-6 sm:p-8">
               <div className="text-center border-b-2 border-slate-800 pb-4">
@@ -4285,8 +4285,7 @@ function PurchasesContent() {
           display:none on screen and the only thing visible on paper. */}
       {invoiceView && invoiceData && (
         <>
-          <div className="hidden print:block">
-            <div id="invoice-print-area" className="p-6 sm:p-8">
+          <div id="invoice-print-area" className="hidden print:block w-full bg-white text-black p-6 sm:p-8 font-sans">
               <div className="text-center border-b-2 border-slate-800 pb-4">
                 <div className="text-2xl font-black tracking-wide text-slate-900">{siteName}</div>
                 <div className="text-xs text-slate-600 mt-0.5">
@@ -4397,14 +4396,37 @@ function PurchasesContent() {
                   )}
                 </>
               )}
-            </div>
           </div>
           <style jsx global>{`
             @media print {
-              @page { size: A4; margin: 10mm; }
+              @page { size: A4 portrait; margin: 10mm 12mm 12mm 12mm; }
+              html, body {
+                background: #ffffff !important;
+                color: #000000 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+              }
               body * { visibility: hidden !important; }
-              #invoice-print-area, #invoice-print-area * { visibility: visible !important; }
-              #invoice-print-area { position: absolute !important; top: 0; left: 0; width: 100%; background: #fff !important; color: #000 !important; }
+              #invoice-print-area,
+              #invoice-print-area * { visibility: visible !important; }
+              .print\\:hidden,
+              .fixed.inset-0.bg-slate-950\\/60,
+              nav,
+              aside,
+              header,
+              footer { display: none !important; }
+              #invoice-print-area {
+                display: block !important;
+                position: static !important;
+                width: 100% !important;
+                max-width: 186mm !important;
+                margin: 0 auto !important;
+                padding: 24px !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+              }
             }
           `}</style>
         </>
