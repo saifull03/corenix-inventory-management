@@ -839,9 +839,16 @@ function PurchasesContent() {
           });
           setExpandedDays(exp);
         }
+      } else {
+        // Never let a failed load look like an empty ledger — the printed
+        // statement would show "no transactions" for a house that has many.
+        setLedgerData(null);
+        showToast(data.error || 'Failed to load the ledger — please try again', 'error');
       }
     } catch (err) {
       console.error(err);
+      setLedgerData(null);
+      showToast('Failed to load the ledger — please try again', 'error');
     } finally {
       setLoadingLedger(false);
     }
