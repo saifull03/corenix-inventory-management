@@ -1112,7 +1112,7 @@ function PoSection({ pos, suppliers, branches, canManage, reload }: any) {
 // ---------------------------------------------------------------------------
 const printFrame: React.CSSProperties = { border: '1.5px solid #111', padding: '18px 20px', fontFamily: 'Arial, sans-serif', color: '#111', maxWidth: '186mm', margin: '0 auto' };
 const printCell: React.CSSProperties = { border: '1px solid #666', padding: '4px 7px', fontSize: '12px' };
-const printHead: React.CSSProperties = { ...printCell, background: '#e8e8e8', fontWeight: 700, textAlign: 'left' };
+const printHead: React.CSSProperties = { ...printCell, background: '#ffffff', fontWeight: 700, textAlign: 'left' };
 
 function CompanyBlock({ siteName }: { siteName: string }) {
   return (
@@ -1259,10 +1259,10 @@ function LedgerPrint({ doc, siteName }: any) {
             <tr><td style={{ ...printCell, textAlign: 'center' }} colSpan={6}>No transactions recorded for the selected house and date period</td></tr>
           )}
           <tr>
-            <td style={{ ...printCell, textAlign: 'right', fontWeight: 700, background: '#e8e8e8' }} colSpan={3}>Total</td>
-            <td style={{ ...printCell, textAlign: 'right', fontWeight: 700, background: '#e8e8e8' }}>{tk2(data.total_debit)}</td>
-            <td style={{ ...printCell, textAlign: 'right', fontWeight: 700, background: '#e8e8e8' }}>{tk2(data.total_credit)}</td>
-            <td style={{ ...printCell, textAlign: 'right', fontWeight: 700, background: '#e8e8e8' }}>{bal(Number(data.closing_balance || 0))}</td>
+            <td style={{ ...printCell, textAlign: 'right', fontWeight: 700, background: '#ffffff' }} colSpan={3}>Total</td>
+            <td style={{ ...printCell, textAlign: 'right', fontWeight: 700, background: '#ffffff' }}>{tk2(data.total_debit)}</td>
+            <td style={{ ...printCell, textAlign: 'right', fontWeight: 700, background: '#ffffff' }}>{tk2(data.total_credit)}</td>
+            <td style={{ ...printCell, textAlign: 'right', fontWeight: 700, background: '#ffffff' }}>{bal(Number(data.closing_balance || 0))}</td>
           </tr>
         </tbody>
       </table>
