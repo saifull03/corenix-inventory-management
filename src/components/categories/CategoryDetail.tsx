@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import ProductCard from '@/components/products/ProductCard';
+import SubcategoryPills from './SubcategoryPills';
 import { query, queryOne } from '@/lib/db';
 import { getCategoryFacets, getCategoryAvailability, getCategorySidebar } from '@/lib/storefront-data';
 import { Category, Product, Brand } from '@/lib/types';
@@ -523,18 +524,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2 block">
                 Explore {category.name} Categories:
               </span>
-              <div className="flex flex-wrap gap-2">
-                {subcategories.map((sub) => (
-                  <Link
-                    key={sub.id}
-                    href={`/${sub.slug}`}
-                    className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:bg-slate-800/80 dark:hover:bg-slate-800 dark:text-slate-200 dark:hover:text-red-400 border border-slate-200/80 dark:border-slate-700 transition-all flex items-center gap-1.5 shadow-xs"
-                  >
-                    <span>{sub.name}</span>
-                    <ChevronRight className="w-3 h-3 text-slate-400 group-hover:text-red-600" />
-                  </Link>
-                ))}
-              </div>
+              <SubcategoryPills items={subcategories.map((sub) => ({ id: sub.id, name: sub.name, slug: sub.slug }))} />
             </div>
           )}
         </div>
