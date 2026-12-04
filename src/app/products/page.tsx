@@ -295,15 +295,15 @@ export default async function ProductsCataloguePage({ searchParams }: Props) {
             {totalPages > 1 && (
               <div className="flex items-center justify-center gap-1.5 flex-wrap pt-2">
                 {currentPage > 1 && (
-                  <Link href={buildHref({ page: currentPage - 1 === 1 ? null : String(currentPage - 1) })} scroll={false} className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">← Prev</Link>
+                  <Link href={buildHref({ page: currentPage - 1 === 1 ? null : String(currentPage - 1) })} className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">← Prev</Link>
                 )}
                 {Array.from({ length: totalPages }, (_, i) => i + 1).filter((n) => n === 1 || n === totalPages || Math.abs(n - currentPage) <= 2).reduce<Array<number | '…'>>((acc, n, i, arr) => { if (i > 0 && n - (arr[i - 1] as number) > 1) acc.push('…'); acc.push(n); return acc; }, []).map((n, i) => n === '…' ? (
                   <span key={`gap-${i}`} className="px-2 text-slate-400 text-xs">…</span>
                 ) : (
-                  <Link key={n} href={buildHref({ page: n === 1 ? null : String(n) })} scroll={false} className={`px-3.5 py-2 rounded-lg text-xs font-semibold ${n === currentPage ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950' : 'bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>{n}</Link>
+                  <Link key={n} href={buildHref({ page: n === 1 ? null : String(n) })} className={`px-3.5 py-2 rounded-lg text-xs font-semibold ${n === currentPage ? 'bg-sky-600 text-white dark:bg-brand-500 dark:text-navy-950' : 'bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>{n}</Link>
                 ))}
                 {currentPage < totalPages && (
-                  <Link href={buildHref({ page: String(currentPage + 1) })} scroll={false} className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Next →</Link>
+                  <Link href={buildHref({ page: String(currentPage + 1) })} className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Next →</Link>
                 )}
               </div>
             )}
