@@ -3,7 +3,7 @@ import { query, queryOne } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { getCurrentUser, canManagePurchases, canPurchaseProducts } from '@/lib/auth';
 import {
-  normName, deriveStatus, getInvoiceByNo, nextPurchaseInvoiceNo, applyInvoicePayment,
+  normName, deriveStatus, getInvoiceByNo, nextPurchaseInvoiceNo, applyInvoicePayment, resolveUnitSerials,
 } from '@/lib/partner-invoices';
 
 // Partner-house PURCHASES on the invoice-header model:
@@ -57,14 +57,15 @@ export async function POST(req: NextRequest) {
       productCategory: it.productCategory?.trim() || null,
       productModel: it.productModel?.trim() || null,
       serialNumber: String(it.serialNumber || '').trim(),
+      serialNumbers: Array.isArray(it.serialNumbers) ? it.serialNumbers.map((s: any) => String(s || '').trim()).filter(Boolean) : [],
       quantity: Math.max(1, Number(it.quantity) || 1),
       unitCost: Number(it.unitCost) || 0,
       sellingPrice: it.sellingPrice != null ? Number(it.sellingPrice) : null,
       warrantyPeriod: it.warrantyPeriod?.trim() || '1 Year Official Warranty',
     }));
     if (!houseName) return NextResponse.json({ success: false, error: 'Partner house is required.' }, { status: 400 });
-    if (items.some((it: any) => !it.productName || !it.serialNumber)) {
-      return NextResponse.json({ success: false, error: 'Every product needs a name and a serial number.' }, { status: 400 });
+    if (items.some((it: any) => !it.productName || (!it.serialNumber && it.serialNumbers.length === 0))) {
+      return NextResponse.json({ success: false, error: 'Every product needs a name and serial numbers (one per unit).' }, { status: 400 });
     }
 
     const addToInventory = body.addToInventory !== false;
@@ -91,57 +92,61 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Failed to create the invoice. Please try again.' }, { status: 500 });
     }
 
-    // Insert lines, allocating the upfront payment across them in order.
+    // Insert lines — ONE LINE PER UNIT, each with its own serial number,
+    // allocating the upfront payment across the unit lines in order.
+    // Inventory is synced once per product (full quantity) after its units.
     let remainingPaid = initialPaid;
     const insertedIds: number[] = [];
+    const syncedItems: { productId: number; quantity: number; firstLineId: number }[] = [];
     const rollback = async () => {
-      for (let j = 0; j < insertedIds.length; j++) {
-        const prev = items[j];
-        if (addToInventory && prev.productId) {
-          await query(`UPDATE inventory SET quantity = GREATEST(0, quantity - ?) WHERE product_id = ? AND branch_id = ?`, [prev.quantity, prev.productId, branchId]);
-          await query(`DELETE FROM inventory_transactions WHERE reference_type = 'other_house_purchase' AND reference_id = ?`, [insertedIds[j]]);
-        }
+      for (const s of syncedItems) {
+        await query(`UPDATE inventory SET quantity = GREATEST(0, quantity - ?) WHERE product_id = ? AND branch_id = ?`, [s.quantity, s.productId, branchId]);
+        await query(`DELETE FROM inventory_transactions WHERE reference_type = 'other_house_purchase' AND reference_id = ?`, [s.firstLineId]);
       }
       await query(`DELETE FROM other_house_purchases WHERE invoice_id = ?`, [invoiceId]);
       await query(`DELETE FROM partner_invoices WHERE id = ?`, [invoiceId]);
     };
 
     for (const it of items) {
-      const lineTotal = it.unitCost * it.quantity;
-      const linePaid = Math.min(remainingPaid, lineTotal);
-      remainingPaid -= linePaid;
-      const lineDue = lineTotal - linePaid;
-      const insertResult: any = await query(
-        `INSERT INTO other_house_purchases (
-          tracking_number, invoice_no, invoice_id, house_name, house_contact, house_phone, house_address,
-          branch_id, product_id, product_name, product_brand, product_category, product_model,
-          serial_number, quantity, unit_cost, total_cost, selling_price, warranty_period,
-          is_lend, payment_status, paid_amount, due_amount,
-          payment_method, payment_reference, paid_at, paid_by_name, payment_notes,
-          status, notes, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'in_stock', ?, ?)`,
-        [
-          invoiceNo, invoiceNo, invoiceId, houseName,
-          body.houseContact?.trim() || null, body.housePhone?.trim() || null, body.houseAddress?.trim() || null,
-          branchId, it.productId, it.productName, it.productBrand, it.productCategory, it.productModel,
-          it.serialNumber, it.quantity, it.unitCost, lineTotal, it.sellingPrice, it.warrantyPeriod,
-          isLend ? 1 : 0, deriveStatus(linePaid, lineDue), linePaid, lineDue,
-          linePaid > 0 ? (body.paymentMethod || 'Cash') : null,
-          body.paymentReference?.trim() || null,
-          linePaid > 0 ? new Date() : null,
-          linePaid > 0 ? (user.name || 'Manager') : null,
-          body.paymentNotes?.trim() || null,
-          body.notes?.trim() || null, user.id,
-        ]
-      );
-      const newId = insertResult?.insertId;
-      if (!newId) {
-        await rollback();
-        return NextResponse.json({ success: false, error: 'Failed to save every product on this invoice — nothing was recorded. Please try again.' }, { status: 500 });
+      const serials = resolveUnitSerials(it.serialNumber, it.serialNumbers, it.quantity);
+      let firstLineId: number | null = null;
+      for (const serial of serials) {
+        const linePaid = Math.min(remainingPaid, it.unitCost);
+        remainingPaid -= linePaid;
+        const lineDue = it.unitCost - linePaid;
+        const insertResult: any = await query(
+          `INSERT INTO other_house_purchases (
+            tracking_number, invoice_no, invoice_id, house_name, house_contact, house_phone, house_address,
+            branch_id, product_id, product_name, product_brand, product_category, product_model,
+            serial_number, quantity, unit_cost, total_cost, selling_price, warranty_period,
+            is_lend, payment_status, paid_amount, due_amount,
+            payment_method, payment_reference, paid_at, paid_by_name, payment_notes,
+            status, notes, created_by
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'in_stock', ?, ?)`,
+          [
+            invoiceNo, invoiceNo, invoiceId, houseName,
+            body.houseContact?.trim() || null, body.housePhone?.trim() || null, body.houseAddress?.trim() || null,
+            branchId, it.productId, it.productName, it.productBrand, it.productCategory, it.productModel,
+            serial, it.unitCost, it.unitCost, it.sellingPrice, it.warrantyPeriod,
+            isLend ? 1 : 0, deriveStatus(linePaid, lineDue), linePaid, lineDue,
+            linePaid > 0 ? (body.paymentMethod || 'Cash') : null,
+            body.paymentReference?.trim() || null,
+            linePaid > 0 ? new Date() : null,
+            linePaid > 0 ? (user.name || 'Manager') : null,
+            body.paymentNotes?.trim() || null,
+            body.notes?.trim() || null, user.id,
+          ]
+        );
+        const newId = insertResult?.insertId;
+        if (!newId) {
+          await rollback();
+          return NextResponse.json({ success: false, error: 'Failed to save every product on this invoice — nothing was recorded. Please try again.' }, { status: 500 });
+        }
+        if (firstLineId == null) firstLineId = newId;
+        insertedIds.push(newId);
       }
-      insertedIds.push(newId);
 
-      if (addToInventory && it.productId) {
+      if (addToInventory && it.productId && firstLineId != null) {
         try {
           await query(
             `INSERT INTO inventory (product_id, branch_id, quantity) VALUES (?, ?, ?)
@@ -151,8 +156,9 @@ export async function POST(req: NextRequest) {
           await query(
             `INSERT INTO inventory_transactions (product_id, branch_id, transaction_type, quantity, reference_type, reference_id, unit_cost, notes, created_by)
              VALUES (?, ?, 'purchase_receipt', ?, 'other_house_purchase', ?, ?, ?, ?)`,
-            [it.productId, branchId, it.quantity, newId, it.unitCost, `Procured from Other House (${houseName}) - SN: ${it.serialNumber}`, user.id]
+            [it.productId, branchId, it.quantity, firstLineId, it.unitCost, `Procured from Other House (${houseName}) - SN: ${serials[0]}${serials.length > 1 ? ` +${serials.length - 1} more` : ''}`, user.id]
           );
+          syncedItems.push({ productId: it.productId, quantity: it.quantity, firstLineId });
         } catch (invErr) {
           console.warn('Inventory sync error (non-fatal):', invErr);
         }
@@ -166,7 +172,7 @@ export async function POST(req: NextRequest) {
         [
           houseName, branchId, insertedIds[0], invoiceId, invoiceNo,
           items.length > 1 ? `${items[0].productName} +${items.length - 1} more items` : items[0].productName,
-          items[0].serialNumber, initialPaid, body.paymentMethod || 'Cash',
+          resolveUnitSerials(items[0].serialNumber, items[0].serialNumbers, items[0].quantity)[0], initialPaid, body.paymentMethod || 'Cash',
           body.paymentReference?.trim() || null, body.paymentNotes?.trim() || null,
           user.name || 'Manager', user.id,
         ]

@@ -46,8 +46,32 @@ type StockItem = {
 };
 type FormLine = {
   productId: number | null; productName: string; brand: string; category: string; model: string;
-  serialNumber: string; quantity: number; unitCost: number; unitPrice: number; costPrice: number; warranty: string;
+  serials: string[]; quantity: number; unitCost: number; unitPrice: number; costPrice: number; warranty: string;
 };
+
+// Group an invoice's unit lines by product for display: the product row
+// carries qty/unit/amount, and every unit's serial lists under its name.
+function groupLines(lines: Line[]) {
+  const groups: { name: string; sub: string; qty: number; unit: number; amount: number; serials: string[] }[] = [];
+  const byKey = new Map<string, number>();
+  for (const l of lines || []) {
+    const unit = Number(l.unit_cost != null ? l.unit_cost : l.unit_price || 0);
+    const key = `${l.product_name}|${unit}`;
+    if (!byKey.has(key)) {
+      byKey.set(key, groups.length);
+      groups.push({
+        name: l.product_name,
+        sub: [l.product_brand, l.product_category, l.product_model].filter(Boolean).join(' · '),
+        qty: 0, unit, amount: 0, serials: [],
+      });
+    }
+    const g = groups[byKey.get(key)!];
+    g.qty += Number(l.quantity || 1);
+    g.amount += Number(l.total_cost != null ? l.total_cost : l.total_amount || 0);
+    if (l.serial_number) g.serials.push(l.serial_number);
+  }
+  return groups;
+}
 
 const tk = (n: any) => '৳' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 const tk2 = (n: any) => '৳' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -59,7 +83,7 @@ const fmtStmtDate = (d: any) => {
   return `${String(dt.getDate()).padStart(2, '0')}-${months[dt.getMonth()]}-${String(dt.getFullYear()).slice(2)}`;
 };
 const blankLine = (): FormLine => ({
-  productId: null, productName: '', brand: '', category: '', model: '', serialNumber: '',
+  productId: null, productName: '', brand: '', category: '', model: '', serials: [''],
   quantity: 1, unitCost: 0, unitPrice: 0, costPrice: 0, warranty: '1 Year Official Warranty',
 });
 
@@ -275,8 +299,8 @@ export default function PurchasesPage() {
                     </td>
                     <td className="px-4 py-3 font-medium text-slate-700">{inv.house_name}</td>
                     <td className="px-4 py-3 text-slate-500">
-                      {inv.line_count} item{inv.line_count === 1 ? '' : 's'}
-                      <div className="text-xs text-slate-400 truncate max-w-[220px]">{(inv.lines || []).map((l) => l.product_name).join(', ')}</div>
+                      {groupLines(inv.lines || []).length} product{groupLines(inv.lines || []).length === 1 ? '' : 's'} · {inv.line_count} unit{inv.line_count === 1 ? '' : 's'}
+                      <div className="text-xs text-slate-400 truncate max-w-[240px]">{groupLines(inv.lines || []).map((g) => `${g.name} ×${g.qty}`).join(', ')}</div>
                     </td>
                     <td className="px-4 py-3 text-right font-semibold">{tk(inv.total_amount)}</td>
                     <td className="px-4 py-3 text-right text-emerald-600">{tk(inv.paid_amount)}</td>
@@ -511,8 +535,6 @@ function InvoiceViewModal({ data, siteName, canManage, onClose, onPay, onDelete,
   const inv: Invoice = data.invoice;
   const lines: Line[] = data.lines || [];
   const payments: Payment[] = data.payments || [];
-  const lineAmount = (l: Line) => Number(l.total_cost != null ? l.total_cost : l.total_amount || 0);
-  const lineUnit = (l: Line) => Number(l.unit_cost != null ? l.unit_cost : l.unit_price || 0);
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-start justify-center overflow-y-auto p-4 print:hidden">
       <div className="bg-white rounded-2xl w-full max-w-3xl my-6 shadow-xl">
@@ -542,16 +564,23 @@ function InvoiceViewModal({ data, siteName, canManage, onClose, onPay, onDelete,
                 </tr>
               </thead>
               <tbody>
-                {lines.map((l) => (
-                  <tr key={l.id} className="border-t border-slate-100">
+                {groupLines(lines).map((g, gi) => (
+                  <tr key={gi} className="border-t border-slate-100 align-top">
                     <td className="px-3 py-2">
-                      <div className="font-medium">{l.product_name}</div>
-                      <div className="text-xs text-slate-400">{[l.product_brand, l.product_category, l.product_model].filter(Boolean).join(' · ')}</div>
+                      <div className="font-medium">{g.name}</div>
+                      <div className="text-xs text-slate-400">{g.sub}</div>
+                      {g.serials.length > 0 && (
+                        <div className="mt-1 space-y-0.5">
+                          {g.serials.map((s, si) => (
+                            <div key={si} className="text-xs font-mono text-slate-500">{si + 1}. {s}</div>
+                          ))}
+                        </div>
+                      )}
                     </td>
-                    <td className="px-3 py-2 text-slate-500">{l.serial_number}</td>
-                    <td className="px-3 py-2 text-right">{l.quantity}</td>
-                    <td className="px-3 py-2 text-right">{tk(lineUnit(l))}</td>
-                    <td className="px-3 py-2 text-right font-semibold">{tk(lineAmount(l))}</td>
+                    <td className="px-3 py-2 text-slate-400 text-xs">{g.serials.length} serial{g.serials.length === 1 ? '' : 's'}</td>
+                    <td className="px-3 py-2 text-right">{g.qty}</td>
+                    <td className="px-3 py-2 text-right">{tk(g.unit)}</td>
+                    <td className="px-3 py-2 text-right font-semibold">{tk(g.amount)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -761,13 +790,13 @@ function InvoiceFormModal({ mode, houses, branches, stock, products, onClose, on
   const pickStock = (i: number, s: StockItem) => {
     setLine(i, {
       productId: s.product_id || null, productName: s.product_name, brand: s.product_brand || '',
-      category: s.product_category || '', model: s.product_model || '', serialNumber: s.serial_number,
+      category: s.product_category || '', model: s.product_model || '', serials: [s.serial_number],
       quantity: 1, costPrice: Number(s.unit_cost || 0),
     });
     setBranchId(s.branch_id);
   };
 
-  const usedSerials = new Set(lines.map((l) => l.serialNumber).filter(Boolean));
+  const usedSerials = new Set(lines.flatMap((l) => l.serials).filter(Boolean));
 
   const submit = async () => {
     let finalHouse = houseName;
@@ -777,8 +806,8 @@ function InvoiceFormModal({ mode, houses, branches, stock, products, onClose, on
       finalHouse = newHouse.name.trim(); hc = newHouse.contactPerson; hp = newHouse.phone; ha = newHouse.address;
     }
     if (!finalHouse) { showToast('Select a partner house', 'error'); return; }
-    if (lines.some((l) => !l.productName.trim() || !l.serialNumber.trim())) {
-      showToast('Every product needs a name and a serial number', 'error'); return;
+    if (lines.some((l) => !l.productName.trim() || l.serials.some((s) => !s.trim()))) {
+      showToast('Every product needs a name and a serial number for every unit', 'error'); return;
     }
     setSaving(true);
     try {
@@ -794,7 +823,7 @@ function InvoiceFormModal({ mode, houses, branches, stock, products, onClose, on
         paymentMethod: method, paymentReference: reference, paymentNotes: '', notes,
         items: lines.map((l) => ({
           productId: l.productId, productName: l.productName, productBrand: l.brand,
-          productCategory: l.category, productModel: l.model, serialNumber: l.serialNumber,
+          productCategory: l.category, productModel: l.model, serialNumber: l.serials[0] || '', serialNumbers: l.serials.map((s) => s.trim()),
           quantity: l.quantity, unitCost: l.unitCost, unitPrice: l.unitPrice, costPrice: l.costPrice,
           warrantyPeriod: l.warranty,
         })),
@@ -878,7 +907,7 @@ function InvoiceFormModal({ mode, houses, branches, stock, products, onClose, on
                         if (s) pickStock(i, s);
                       }} className="flex-1 border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-white">
                         <option value="">Pick from partner stock (in-stock serials)…</option>
-                        {stock.filter((s: StockItem) => !usedSerials.has(s.serial_number) || s.serial_number === l.serialNumber).map((s: StockItem) => (
+                        {stock.filter((s: StockItem) => !usedSerials.has(s.serial_number) || s.serial_number === l.serials[0]).map((s: StockItem) => (
                           <option key={s.id} value={s.id}>{s.product_name} — SN: {s.serial_number} (from {s.house_name})</option>
                         ))}
                       </select>
@@ -904,8 +933,18 @@ function InvoiceFormModal({ mode, houses, branches, stock, products, onClose, on
                         </div>
                       )}
                     </div>
-                    <input value={l.serialNumber} placeholder="Serial number *" onChange={(e) => setLine(i, { serialNumber: e.target.value })} className="md:col-span-3 border border-slate-200 rounded-lg px-3 py-2 text-sm" />
-                    <input type="number" min={1} value={l.quantity} onChange={(e) => setLine(i, { quantity: Math.max(1, Number(e.target.value) || 1) })} className="md:col-span-1 border border-slate-200 rounded-lg px-3 py-2 text-sm" title="Quantity" />
+                    {isPurchase ? (
+                      <input value={l.serials[0] || ''} placeholder={l.quantity > 1 ? 'Serial 1 *' : 'Serial number *'} onChange={(e) => {
+                        const serials = [...l.serials]; serials[0] = e.target.value; setLine(i, { serials });
+                      }} className="md:col-span-3 border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+                    ) : (
+                      <input value={l.serials[0] || ''} placeholder="Serial number *" onChange={(e) => setLine(i, { serials: [e.target.value] })} className="md:col-span-3 border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+                    )}
+                    <input type="number" min={1} value={l.quantity} onChange={(e) => {
+                      const q = Math.max(1, Number(e.target.value) || 1);
+                      const serials = Array.from({ length: q }, (_, k) => l.serials[k] || '');
+                      setLine(i, { quantity: q, serials });
+                    }} className="md:col-span-1 border border-slate-200 rounded-lg px-3 py-2 text-sm" title="Quantity" />
                     {isPurchase ? (
                       <input type="number" min={0} value={l.unitCost || ''} placeholder="Unit cost" onChange={(e) => setLine(i, { unitCost: Number(e.target.value) || 0 })} className="md:col-span-2 border border-slate-200 rounded-lg px-3 py-2 text-sm" />
                     ) : (
@@ -913,6 +952,25 @@ function InvoiceFormModal({ mode, houses, branches, stock, products, onClose, on
                     )}
                     <div className="md:col-span-1 self-center text-right font-semibold text-sm">{tk(lineTotal(l))}</div>
                   </div>
+                  {isPurchase && l.quantity > 1 && (
+                    <div className="bg-white border border-slate-200 rounded-lg p-2.5">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-semibold text-slate-500">Serial numbers — one per unit ({l.quantity})</span>
+                        <button type="button" onClick={() => {
+                          const code = (l.productName || 'ITEM').replace(/[^A-Za-z0-9 ]/g, '').split(' ').filter(Boolean).slice(0, 2).join('-').toUpperCase() || 'ITEM';
+                          const serials = Array.from({ length: l.quantity }, (_, k) => `GEN-${code}-${String(k + 1).padStart(3, '0')}`);
+                          setLine(i, { serials });
+                        }} className="text-xs font-semibold text-blue-600 hover:underline">Generate serials</button>
+                      </div>
+                      <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+                        {l.serials.map((s, k) => (
+                          <input key={k} value={s} placeholder={`Serial ${k + 1} *`} onChange={(e) => {
+                            const serials = [...l.serials]; serials[k] = e.target.value; setLine(i, { serials });
+                          }} className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono" />
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div className="grid md:grid-cols-3 gap-2">
                     <input value={l.brand} placeholder="Brand" onChange={(e) => setLine(i, { brand: e.target.value })} className="border border-slate-200 rounded-lg px-3 py-1.5 text-xs" />
                     <input value={l.category} placeholder="Category" onChange={(e) => setLine(i, { category: e.target.value })} className="border border-slate-200 rounded-lg px-3 py-1.5 text-xs" />
@@ -1071,8 +1129,6 @@ function InvoicePrint({ doc, siteName }: any) {
   const inv: Invoice = doc.invoice;
   const lines: Line[] = doc.lines || [];
   const payments: Payment[] = doc.payments || [];
-  const unit = (l: Line) => Number(l.unit_cost != null ? l.unit_cost : l.unit_price || 0);
-  const amount = (l: Line) => Number(l.total_cost != null ? l.total_cost : l.total_amount || 0);
   return (
     <div style={printFrame}>
       <CompanyBlock siteName={siteName} />
@@ -1108,14 +1164,19 @@ function InvoicePrint({ doc, siteName }: any) {
           </tr>
         </thead>
         <tbody>
-          {lines.map((l, i) => (
-            <tr key={l.id}>
-              <td style={printCell}>{i + 1}</td>
-              <td style={printCell}>{l.product_name}{l.product_brand ? ` (${l.product_brand})` : ''}</td>
-              <td style={printCell}>{l.serial_number}</td>
-              <td style={{ ...printCell, textAlign: 'right' }}>{l.quantity}</td>
-              <td style={{ ...printCell, textAlign: 'right' }}>{tk2(unit(l))}</td>
-              <td style={{ ...printCell, textAlign: 'right' }}>{tk2(amount(l))}</td>
+          {groupLines(lines).map((g, i) => (
+            <tr key={i}>
+              <td style={{ ...printCell, verticalAlign: 'top' }}>{i + 1}</td>
+              <td style={printCell}>
+                <div style={{ fontWeight: 600 }}>{g.name}</div>
+                {g.serials.map((s, si) => (
+                  <div key={si} style={{ fontSize: '11px', color: '#333' }}>{si + 1}. {s}</div>
+                ))}
+              </td>
+              <td style={{ ...printCell, verticalAlign: 'top' }}>{g.serials.length} serial{g.serials.length === 1 ? '' : 's'}</td>
+              <td style={{ ...printCell, textAlign: 'right', verticalAlign: 'top' }}>{g.qty}</td>
+              <td style={{ ...printCell, textAlign: 'right', verticalAlign: 'top' }}>{tk2(g.unit)}</td>
+              <td style={{ ...printCell, textAlign: 'right', verticalAlign: 'top' }}>{tk2(g.amount)}</td>
             </tr>
           ))}
           <tr>

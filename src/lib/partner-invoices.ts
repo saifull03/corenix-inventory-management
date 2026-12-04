@@ -114,3 +114,23 @@ export async function applyInvoicePayment(opts: {
   );
   return { paid_amount: newPaid, due_amount: newDue, payment_status: status };
 }
+
+// Expand a purchased product into one serial per unit. Purchases are stored
+// as one line per unit (quantity 1, its own serial), grouped under the
+// product on the invoice. Accepts an explicit serial list, a single serial
+// for quantity 1, or a range like 'GEN-X-001-010'.
+export function resolveUnitSerials(serialNumber: string, serialNumbers: string[], quantity: number): string[] {
+  if (serialNumbers.length === quantity) return serialNumbers;
+  if (quantity === 1) return [serialNumber || serialNumbers[0] || ''];
+  const m = (serialNumber || '').match(/^(.*-)(\d+)-(\d+)$/);
+  if (m) {
+    const start = parseInt(m[2], 10);
+    const end = parseInt(m[3], 10);
+    if (end - start + 1 === quantity) {
+      const width = m[2].length;
+      return Array.from({ length: quantity }, (_, i) => `${m[1]}${String(start + i).padStart(width, '0')}`);
+    }
+  }
+  const base = serialNumbers[0] || serialNumber;
+  return Array.from({ length: quantity }, (_, i) => serialNumbers[i] || `${base}-${i + 1}`);
+}
