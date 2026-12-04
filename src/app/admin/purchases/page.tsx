@@ -514,7 +514,8 @@ export default function PurchasesPage() {
         @media print {
           @page { margin: 10mm; }
           html, body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
-          body * { visibility: hidden !important; }
+          body * { visibility: hidden !important; background: transparent !important; background-color: transparent !important; box-shadow: none !important; }
+          #pp-print-area { background: #ffffff !important; min-height: 100vh; }
           #pp-print-area, #pp-print-area * { visibility: visible !important; }
           #pp-print-area { position: absolute !important; left: 0; top: 0; width: 100%; display: block !important; }
           header, aside, nav, footer { display: none !important; }
@@ -1110,7 +1111,7 @@ function PoSection({ pos, suppliers, branches, canManage, reload }: any) {
 // ---------------------------------------------------------------------------
 // Print documents (rendered into #pp-print-area, page level)
 // ---------------------------------------------------------------------------
-const printFrame: React.CSSProperties = { border: '1.5px solid #111', padding: '18px 20px', fontFamily: 'Arial, sans-serif', color: '#111', maxWidth: '186mm', margin: '0 auto' };
+const printFrame: React.CSSProperties = { padding: '6px 2px', fontFamily: 'Arial, sans-serif', color: '#111', width: '100%' };
 const printCell: React.CSSProperties = { border: '1px solid #666', padding: '4px 7px', fontSize: '12px' };
 const printHead: React.CSSProperties = { ...printCell, background: '#ffffff', fontWeight: 700, textAlign: 'left' };
 
