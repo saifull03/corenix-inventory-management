@@ -121,9 +121,34 @@ function PurchasesContent() {
   const [ledgerSortOrder, setLedgerSortOrder] = useState<'asc' | 'desc'>('asc');
   const [ledgerData, setLedgerData] = useState<any>(null);
   // Flat rows + totals for the printed statement (reference format)
-  const ledgerPrintRows: any[] = (ledgerData?.activities && ledgerData.activities.length > 0)
+  const ledgerPrintRowsRaw: any[] = (ledgerData?.activities && ledgerData.activities.length > 0)
     ? ledgerData.activities
     : (ledgerData?.groupedByDay || []).flatMap((g: any) => g.activities || []);
+  // One statement row per invoice: all lines of the same purchase/sale invoice
+  // (same Voucher No) combine into a single row — the product details live on
+  // the invoice itself, which the Voucher No opens. Payments and collections
+  // stay as their own rows.
+  const ledgerPrintRows: any[] = [];
+  {
+    const byInvoice = new Map<string, any>();
+    for (const a of ledgerPrintRowsRaw) {
+      const isInvoiceLine = (a.activity_type === 'purchase_inward' || a.activity_type === 'sale_delivery') && a.doc_no;
+      if (isInvoiceLine) {
+        const key = `${a.activity_type}:${a.doc_no}`;
+        const ex = byInvoice.get(key);
+        if (ex) {
+          ex.debit = Number(ex.debit || 0) + Number(a.debit || 0);
+          ex.credit = Number(ex.credit || 0) + Number(a.credit || 0);
+          continue;
+        }
+        const copy = { ...a };
+        byInvoice.set(key, copy);
+        ledgerPrintRows.push(copy);
+      } else {
+        ledgerPrintRows.push(a);
+      }
+    }
+  }
   const ledgerTotalDebit = ledgerPrintRows.reduce((sum: number, a: any) => sum + Number(a.debit || 0), 0);
   const ledgerTotalCredit = ledgerPrintRows.reduce((sum: number, a: any) => sum + Number(a.credit || 0), 0);
   // Statement balance runs off the printed Debit/Credit columns themselves
@@ -5087,19 +5112,18 @@ function PurchasesContent() {
               <table className="ref-ledger-table">
                 <thead>
                   <tr>
-                    <th style={{ width: '10%' }}>Type</th>
-                    <th style={{ width: '11%' }}>Date</th>
-                    <th style={{ width: '13%' }}>Voucher No</th>
-                    <th style={{ width: '32%' }}>Particular</th>
-                    <th style={{ width: '11%', textAlign: 'right' }}>Debit (৳)</th>
-                    <th style={{ width: '11%', textAlign: 'right' }}>Credit (৳)</th>
-                    <th style={{ width: '12%', textAlign: 'right' }}>Balance</th>
+                    <th style={{ width: '13%' }}>Type</th>
+                    <th style={{ width: '14%' }}>Date</th>
+                    <th style={{ width: '19%' }}>Voucher No</th>
+                    <th style={{ width: '17%', textAlign: 'right' }}>Debit (৳)</th>
+                    <th style={{ width: '17%', textAlign: 'right' }}>Credit (৳)</th>
+                    <th style={{ width: '20%', textAlign: 'right' }}>Balance</th>
                   </tr>
                 </thead>
                 <tbody>
                   {ledgerPrintRows.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="text-center py-4 text-slate-500 italic">
+                      <td colSpan={6} className="text-center py-4 text-slate-500 italic">
                         No transactions recorded for the selected house and date period.
                       </td>
                     </tr>
@@ -5112,17 +5136,6 @@ function PurchasesContent() {
                         <td className="font-bold whitespace-nowrap">{typeLabel}</td>
                         <td className="whitespace-nowrap font-mono">{fmtStmtDate(act.date)}</td>
                         <td className="font-mono font-bold">{act.doc_no}</td>
-                        <td>
-                          <div className="font-semibold">{act.product_name || act.title}</div>
-                          {act.serial_number && (
-                            <div className="font-mono text-[6.5pt] text-slate-700">SN: {act.serial_number}</div>
-                          )}
-                          {act.payment_method && (
-                            <div className="text-[6.5pt] text-slate-500">
-                              Via {act.payment_method} {act.payment_reference ? `(${act.payment_reference})` : ''} {act.staff_name ? `• Staff: ${act.staff_name}` : ''}
-                            </div>
-                          )}
-                        </td>
                         <td className="text-right font-mono">{Number(act.debit || 0) > 0 ? Number(act.debit).toLocaleString() : '0'}</td>
                         <td className="text-right font-mono">{Number(act.credit || 0) > 0 ? Number(act.credit).toLocaleString() : '0'}</td>
                         <td className="text-right font-mono font-bold whitespace-nowrap">
@@ -5132,8 +5145,7 @@ function PurchasesContent() {
                     );
                   })}
                   <tr className="total-row">
-                    <td colSpan={3}></td>
-                    <td>Total</td>
+                    <td colSpan={3} style={{ textAlign: 'right', paddingRight: '10px' }}>Total</td>
                     <td className="text-right font-mono">{ledgerTotalDebit.toLocaleString()}</td>
                     <td className="text-right font-mono">{ledgerTotalCredit.toLocaleString()}</td>
                     <td className="text-right font-mono whitespace-nowrap">{Math.abs(ledgerClosingBalance).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {ledgerClosingBalance > 0 ? 'Dr.' : ledgerClosingBalance < 0 ? 'Cr.' : ''}</td>
@@ -5599,7 +5611,6 @@ function PurchasesContent() {
                                         <th className="py-2 px-3">Time</th>
                                         <th className="py-2 px-3">Type</th>
                                         <th className="py-2 px-3">Reference #</th>
-                                        <th className="py-2 px-3">Description / Item</th>
                                         <th className="py-2 px-3">Branch</th>
                                         <th className="py-2 px-3 text-right">Debit (৳)</th>
                                         <th className="py-2 px-3 text-right">Credit (৳)</th>
@@ -5646,16 +5657,6 @@ function PurchasesContent() {
                                                   act.doc_no
                                                 )}
                                               </td>
-                                              <td className="py-2 px-3">
-                                                <div className="font-semibold text-slate-900 dark:text-white text-[11px]">
-                                                  {act.product_name || act.title}
-                                                </div>
-                                                {act.serial_number && (
-                                                  <div className="font-mono text-[10px] text-sky-600 dark:text-cyan-400 font-bold">
-                                                    SN: {act.serial_number}
-                                                  </div>
-                                                )}
-                                              </td>
                                               <td className="py-2 px-3 text-slate-600 dark:text-slate-400 whitespace-nowrap text-[11px]">
                                                 {act.branch_name}
                                               </td>
@@ -5693,7 +5694,7 @@ function PurchasesContent() {
                                             {/* EXPANDED TRANSACTION DETAIL CARD */}
                                             {isTrxExpanded && (
                                               <tr className="bg-slate-50/90 dark:bg-navy-900/90">
-                                                <td colSpan={9} className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-800">
+                                                <td colSpan={8} className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-800">
                                                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-[11px]">
                                                     {/* Block 1: Transaction Metadata */}
                                                     <div className="space-y-1 p-2.5 rounded-xl bg-white dark:bg-navy-950 border border-slate-200 dark:border-slate-800">
@@ -5787,7 +5788,6 @@ function PurchasesContent() {
                             <th className="py-3 px-3">Time</th>
                             <th className="py-3 px-3">Type</th>
                             <th className="py-3 px-3">Reference #</th>
-                            <th className="py-3 px-3">Product / Description</th>
                             <th className="py-3 px-3">Partner House</th>
                             <th className="py-3 px-3 text-right">Debit (৳)</th>
                             <th className="py-3 px-3 text-right">Credit (৳)</th>
@@ -5799,7 +5799,7 @@ function PurchasesContent() {
                           {/* Opening Balance row */}
                           {Number(ledgerData?.openingBalance || 0) !== 0 && (
                             <tr className="bg-slate-100/80 dark:bg-navy-900/80 font-bold">
-                              <td colSpan={6} className="py-2.5 px-3 italic text-slate-800 dark:text-slate-200">
+                              <td colSpan={5} className="py-2.5 px-3 italic text-slate-800 dark:text-slate-200">
                                 ⭐ Opening Balance Brought Forward
                               </td>
                               <td className="py-2.5 px-3 text-right font-mono">
@@ -5817,14 +5817,14 @@ function PurchasesContent() {
 
                           {loadingLedger ? (
                             <tr>
-                              <td colSpan={10} className="py-12 text-center text-slate-400">
+                              <td colSpan={9} className="py-12 text-center text-slate-400">
                                 <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-teal-500" />
                                 <span>Loading transaction ledger records...</span>
                               </td>
                             </tr>
                           ) : !ledgerData?.activities || ledgerData.activities.length === 0 ? (
                             <tr>
-                              <td colSpan={10} className="py-12 text-center text-slate-400">
+                              <td colSpan={9} className="py-12 text-center text-slate-400">
                                 No transaction activities found for the selected house and date range.
                               </td>
                             </tr>
@@ -5870,16 +5870,6 @@ function PurchasesContent() {
                                                   act.doc_no
                                                 )}
                                     </td>
-                                    <td className="py-2.5 px-3">
-                                      <div className="font-semibold text-slate-900 dark:text-white text-[11px]">
-                                        {act.product_name || act.title}
-                                      </div>
-                                      {act.serial_number && (
-                                        <div className="font-mono text-[10px] text-sky-600 dark:text-cyan-400 font-bold">
-                                          SN: {act.serial_number}
-                                        </div>
-                                      )}
-                                    </td>
                                     <td className="py-2.5 px-3 font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
                                       {act.house_name}
                                     </td>
@@ -5917,7 +5907,7 @@ function PurchasesContent() {
                                   {/* Deep Transaction Expansion Row */}
                                   {isTrxExpanded && (
                                     <tr className="bg-slate-50/90 dark:bg-navy-900/90">
-                                      <td colSpan={10} className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-800">
+                                      <td colSpan={9} className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-800">
                                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-[11px]">
                                           <div className="space-y-1 p-2.5 rounded-xl bg-white dark:bg-navy-950 border border-slate-200 dark:border-slate-800">
                                             <span className="font-bold text-slate-400 uppercase text-[9px] block">Transaction Profile</span>
