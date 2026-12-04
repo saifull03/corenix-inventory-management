@@ -134,17 +134,6 @@ export async function POST(req: NextRequest) {
       houseAddress = '',
       supplierId = null,
       branchId,
-      productId = null,
-      productName,
-      productBrand = '',
-      productCategory = '',
-      productModel = '',
-      serialNumber,
-      quantity = 1,
-      unitCost,
-      totalCost,
-      sellingPrice = 0,
-      warrantyPeriod = '1 Year Official Warranty',
       isLend = true,
       paidAmount = 0,
       paymentMethod = null,
@@ -160,107 +149,152 @@ export async function POST(req: NextRequest) {
       branchId = user.branch_id;
     }
 
-    if (!houseName || !branchId || !productName || !serialNumber || unitCost === undefined) {
+    // Line items: one invoice can hold many products (any category).
+    // body.items[] is the multi-line form; the legacy single-product body is one line.
+    const rawItems: any[] = Array.isArray(body.items) && body.items.length > 0 ? body.items : [body];
+    const items = rawItems.map((it: any) => ({
+      productId: it.productId ?? null,
+      productName: (it.productName || '').toString().trim(),
+      productBrand: (it.productBrand || '').toString().trim(),
+      productCategory: (it.productCategory || '').toString().trim(),
+      productModel: (it.productModel || '').toString().trim(),
+      serialNumber: (it.serialNumber || '').toString().trim(),
+      quantity: Number(it.quantity) || 1,
+      unitCost: Number(it.unitCost),
+      sellingPrice: Number(it.sellingPrice) || 0,
+      warrantyPeriod: it.warrantyPeriod || '1 Year Official Warranty',
+    }));
+
+    if (!houseName || !branchId) {
       return NextResponse.json(
-        { success: false, error: 'House Name, Branch, Product Name, Serial Number, and Unit Cost are required.' },
+        { success: false, error: 'House Name and Branch are required.' },
         { status: 400 }
       );
     }
-
-    const calculatedTotal = Number(totalCost) || Number(unitCost) * Number(quantity || 1);
-    const initialPaid = Number(paidAmount) || 0;
-    const initialDue = Math.max(0, calculatedTotal - initialPaid);
-
-    let paymentStatus: 'lend' | 'paid' | 'partially_paid' = 'lend';
-    let paidAt: Date | null = null;
-
-    if (!isLend || initialDue <= 0) {
-      paymentStatus = 'paid';
-      paidAt = new Date();
-    } else if (initialPaid > 0) {
-      paymentStatus = 'partially_paid';
-      paidAt = new Date();
-    } else {
-      paymentStatus = 'lend';
-      paidAt = null;
-    }
-
-    const trackingNumber = `OHP-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-
-    const insertResult = await query<any>(
-      `INSERT INTO other_house_purchases (
-        tracking_number, house_name, house_contact, house_phone, house_address,
-        supplier_id, branch_id, product_id, product_name, product_brand,
-        product_category, product_model, serial_number, quantity,
-        unit_cost, total_cost, selling_price, warranty_period,
-        is_lend, payment_status, paid_amount, due_amount,
-        payment_method, payment_reference, paid_at, paid_by_name, payment_notes,
-        status, notes, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'in_stock', ?, 1)`,
-      [
-        trackingNumber,
-        houseName.trim(),
-        houseContact.trim() || null,
-        housePhone.trim() || null,
-        houseAddress.trim() || null,
-        supplierId || null,
-        branchId,
-        productId || null,
-        productName.trim(),
-        productBrand.trim() || null,
-        productCategory.trim() || null,
-        productModel.trim() || null,
-        serialNumber.trim(),
-        quantity || 1,
-        unitCost,
-        calculatedTotal,
-        sellingPrice || 0,
-        warrantyPeriod || '1 Year Official Warranty',
-        isLend ? 1 : 0,
-        paymentStatus,
-        initialPaid,
-        initialDue,
-        initialPaid > 0 ? (paymentMethod || 'Cash') : null,
-        initialPaid > 0 ? paymentReference : null,
-        paidAt,
-        initialPaid > 0 ? (paidByName || 'Admin') : null,
-        paymentNotes || null,
-        notes || null,
-      ]
-    );
-
-    const newId = (insertResult as any).insertId;
-
-    // Optional inventory adjustment if linked to a registered product
-    if (addToInventory && productId) {
-      try {
-        await query(
-          `INSERT INTO inventory (product_id, branch_id, quantity)
-           VALUES (?, ?, ?)
-           ON CONFLICT (product_id, branch_id) DO UPDATE SET quantity = inventory.quantity + EXCLUDED.quantity`,
-          [productId, branchId, quantity || 1]
+    for (const it of items) {
+      if (!it.productName || !it.serialNumber || it.unitCost === undefined || isNaN(it.unitCost)) {
+        return NextResponse.json(
+          { success: false, error: 'Every invoice line needs a Product Name, Serial Number, and Unit Cost.' },
+          { status: 400 }
         );
-
-        await query(
-          `INSERT INTO inventory_transactions (
-             product_id, branch_id, transaction_type, quantity, reference_type, reference_id, unit_cost, notes, created_by
-           ) VALUES (?, ?, 'purchase_receipt', ?, 'other_house_purchase', ?, ?, ?, 1)`,
-          [
-            productId,
-            branchId,
-            quantity || 1,
-            newId,
-            unitCost,
-            `Procured from Other House (${houseName}) - SN: ${serialNumber}`,
-          ]
-        );
-      } catch (invErr) {
-        console.warn('Inventory sync error (non-fatal):', invErr);
       }
     }
 
-    // Record upfront payment in partner_house_payments if paid
-    if (initialPaid > 0) {
+    const invoiceTotal = items.reduce((s, it) => s + it.unitCost * it.quantity, 0);
+    const initialPaid = Math.min(Number(paidAmount) || 0, invoiceTotal);
+    const invoiceDue = Math.max(0, invoiceTotal - initialPaid);
+    const paymentStatus: 'lend' | 'paid' | 'partially_paid' =
+      !isLend || invoiceDue <= 0 ? 'paid' : initialPaid > 0 ? 'partially_paid' : 'lend';
+
+    // One invoice number for the whole invoice — every line shares it.
+    let trackingNumber = '';
+    for (let attempt = 0; attempt < 8 && !trackingNumber; attempt++) {
+      const cand = `OHP-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const exists = await queryOne<any>(`SELECT id FROM other_house_purchases WHERE invoice_no = ?`, [cand]);
+      if (!exists) trackingNumber = cand;
+    }
+    if (!trackingNumber) {
+      trackingNumber = `OHP-${new Date().getFullYear()}-${Date.now() % 100000}`;
+    }
+
+    // Allocate the upfront payment across the lines in order, so each line's
+    // paid/due stays consistent and invoice totals are simple sums.
+    let remainingPaid = initialPaid;
+    const insertedIds: number[] = [];
+
+    for (const it of items) {
+      const lineTotal = it.unitCost * it.quantity;
+      const linePaid = Math.min(remainingPaid, lineTotal);
+      remainingPaid -= linePaid;
+      const lineDue = Math.max(0, lineTotal - linePaid);
+
+      let lineStatus: 'lend' | 'paid' | 'partially_paid' = 'lend';
+      let linePaidAt: Date | null = null;
+      if (!isLend || lineDue <= 0) {
+        lineStatus = 'paid';
+        linePaidAt = new Date();
+      } else if (linePaid > 0) {
+        lineStatus = 'partially_paid';
+        linePaidAt = new Date();
+      }
+
+      const insertResult = await query<any>(
+        `INSERT INTO other_house_purchases (
+          tracking_number, invoice_no, house_name, house_contact, house_phone, house_address,
+          supplier_id, branch_id, product_id, product_name, product_brand,
+          product_category, product_model, serial_number, quantity,
+          unit_cost, total_cost, selling_price, warranty_period,
+          is_lend, payment_status, paid_amount, due_amount,
+          payment_method, payment_reference, paid_at, paid_by_name, payment_notes,
+          status, notes, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'in_stock', ?, 1)`,
+        [
+          trackingNumber,
+          trackingNumber,
+          houseName.trim(),
+          houseContact.trim() || null,
+          housePhone.trim() || null,
+          houseAddress.trim() || null,
+          supplierId || null,
+          branchId,
+          it.productId || null,
+          it.productName,
+          it.productBrand || null,
+          it.productCategory || null,
+          it.productModel || null,
+          it.serialNumber,
+          it.quantity,
+          it.unitCost,
+          lineTotal,
+          it.sellingPrice || 0,
+          it.warrantyPeriod || '1 Year Official Warranty',
+          isLend ? 1 : 0,
+          lineStatus,
+          linePaid,
+          lineDue,
+          linePaid > 0 ? (paymentMethod || 'Cash') : null,
+          linePaid > 0 ? paymentReference : null,
+          linePaidAt,
+          linePaid > 0 ? (paidByName || 'Admin') : null,
+          paymentNotes || null,
+          notes || null,
+        ]
+      );
+
+      const newId = (insertResult as any).insertId;
+      insertedIds.push(newId);
+
+      // Optional inventory adjustment if linked to a registered product
+      if (addToInventory && it.productId) {
+        try {
+          await query(
+            `INSERT INTO inventory (product_id, branch_id, quantity)
+             VALUES (?, ?, ?)
+             ON CONFLICT (product_id, branch_id) DO UPDATE SET quantity = inventory.quantity + EXCLUDED.quantity`,
+            [it.productId, branchId, it.quantity]
+          );
+
+          await query(
+            `INSERT INTO inventory_transactions (
+               product_id, branch_id, transaction_type, quantity, reference_type, reference_id, unit_cost, notes, created_by
+             ) VALUES (?, ?, 'purchase_receipt', ?, 'other_house_purchase', ?, ?, ?, 1)`,
+            [
+              it.productId,
+              branchId,
+              it.quantity,
+              newId,
+              it.unitCost,
+              `Procured from Other House (${houseName}) - SN: ${it.serialNumber}`,
+            ]
+          );
+        } catch (invErr) {
+          console.warn('Inventory sync error (non-fatal):', invErr);
+        }
+      }
+    }
+
+    // One payment-log row for the whole invoice's upfront payment
+    if (initialPaid > 0 && insertedIds.length > 0) {
       try {
         await query(
           `INSERT INTO partner_house_payments (
@@ -271,10 +305,10 @@ export async function POST(req: NextRequest) {
           [
             houseName.trim(),
             branchId,
-            newId,
+            insertedIds[0],
             trackingNumber,
-            productName.trim(),
-            serialNumber.trim(),
+            items.length > 1 ? `${items[0].productName} +${items.length - 1} more items` : items[0].productName,
+            items[0].serialNumber,
             initialPaid,
             paymentMethod || 'Cash',
             paymentReference?.trim() || null,
@@ -291,13 +325,12 @@ export async function POST(req: NextRequest) {
     await logAudit({
       module: 'purchases',
       action: 'other_house_purchase_created',
-      recordId: newId,
+      recordId: insertedIds[0],
       newData: {
         trackingNumber,
         houseName,
-        productName,
-        serialNumber,
-        totalCost: calculatedTotal,
+        items: items.length,
+        totalCost: invoiceTotal,
         isLend,
         paymentStatus,
       },
@@ -305,9 +338,13 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: 'Other House Purchase recorded successfully',
-      id: newId,
+      message: items.length > 1
+        ? `Purchase invoice ${trackingNumber} recorded with ${items.length} products`
+        : 'Other House Purchase recorded successfully',
+      id: insertedIds[0],
+      ids: insertedIds,
       trackingNumber,
+      invoiceNo: trackingNumber,
       paymentStatus,
     });
   } catch (error: any) {
@@ -330,16 +367,28 @@ export async function PATCH(req: NextRequest) {
     const body = await req.json();
     const { action, id } = body;
 
-    if (!id) {
+    let resolvedId = id;
+    if (!resolvedId && (body.invoiceNo || body.trackingNumber)) {
+      const invKey = body.invoiceNo || body.trackingNumber;
+      const firstLine = await queryOne<any>(
+        `SELECT id FROM other_house_purchases WHERE invoice_no = ? OR tracking_number = ? ORDER BY id ASC LIMIT 1`,
+        [invKey, invKey]
+      );
+      if (firstLine) resolvedId = firstLine.id;
+    }
+
+    if (!resolvedId) {
       return NextResponse.json({ success: false, error: 'Purchase ID required' }, { status: 400 });
     }
 
-    const current = await queryOne<any>(`SELECT * FROM other_house_purchases WHERE id = ?`, [id]);
+    const current = await queryOne<any>(`SELECT * FROM other_house_purchases WHERE id = ?`, [resolvedId]);
     if (!current) {
       return NextResponse.json({ success: false, error: 'Record not found' }, { status: 404 });
     }
 
-    // Action A: Settle or Make Payment for Lend
+    // Action A: Settle or Make Payment for Lend — settles the WHOLE invoice.
+    // All lines sharing the invoice number are loaded; the payment is allocated
+    // across lines with outstanding due, in order. Single-line invoices behave as before.
     if (action === 'settle_payment') {
       const {
         paymentAmount,
@@ -350,41 +399,63 @@ export async function PATCH(req: NextRequest) {
         paidAtDate,
       } = body;
 
-      const amountToPay = Number(paymentAmount) || Number(current.due_amount);
+      const invNo = body.invoiceNo || body.trackingNumber || current.invoice_no || current.tracking_number;
+      let lines: any[] = [current];
+      if (invNo) {
+        const group = await query<any>(
+          `SELECT * FROM other_house_purchases WHERE invoice_no = ? OR tracking_number = ? ORDER BY id ASC`,
+          [invNo, invNo]
+        );
+        if (group && group.length > 0) lines = group;
+      }
+
+      const invTotal = lines.reduce((s, l) => s + Number(l.total_cost || 0), 0);
+      const invPaidBefore = lines.reduce((s, l) => s + Number(l.paid_amount || 0), 0);
+      const invDueBefore = Math.max(0, invTotal - invPaidBefore);
+
+      const amountToPay = Number(paymentAmount) || invDueBefore;
       if (amountToPay <= 0) {
         return NextResponse.json({ success: false, error: 'Payment amount must be greater than zero.' }, { status: 400 });
       }
 
-      const newPaidTotal = Number(current.paid_amount || 0) + amountToPay;
-      const newDue = Math.max(0, Number(current.total_cost) - newPaidTotal);
-      const newStatus = newDue <= 0 ? 'paid' : 'partially_paid';
       const paymentDate = paidAtDate ? new Date(paidAtDate) : new Date();
+      const noteText = `[${paymentDate.toLocaleString()}] Paid ৳${amountToPay.toLocaleString()} via ${paymentMethod}${paymentReference ? ` (Ref: ${paymentReference})` : ''}. Settled by: ${paidByName || user.name}. ${paymentNotes || ''}`.trim();
 
-      await query(
-        `UPDATE other_house_purchases
-         SET paid_amount = ?,
-             due_amount = ?,
-             payment_status = ?,
-             payment_method = ?,
-             payment_reference = ?,
-             paid_at = ?,
-             paid_by_name = ?,
-             payment_notes = CONCAT(COALESCE(CONCAT(payment_notes, '\n---\n'), ''), ?::text)
-         WHERE id = ?`,
-        [
-          newPaidTotal,
-          newDue,
-          newStatus,
-          paymentMethod,
-          paymentReference || null,
-          paymentDate,
-          paidByName || user.name || 'Accounts Officer',
-          `[${paymentDate.toLocaleString()}] Paid ৳${amountToPay.toLocaleString()} via ${paymentMethod}${paymentReference ? ' (Ref: ' + paymentReference + ')' : ''}. Settled by: ${paidByName || user.name}. ${paymentNotes || ''}`.trim(),
-          id,
-        ]
-      );
+      let remaining = amountToPay;
+      for (const l of lines) {
+        if (remaining <= 0) break;
+        const lineDue = Math.max(0, Number(l.total_cost || 0) - Number(l.paid_amount || 0));
+        if (lineDue <= 0) continue;
+        const alloc = Math.min(remaining, lineDue);
+        remaining -= alloc;
+        const newLinePaid = Number(l.paid_amount || 0) + alloc;
+        const newLineDue = Math.max(0, Number(l.total_cost || 0) - newLinePaid);
+        const newLineStatus = newLineDue <= 0 ? 'paid' : 'partially_paid';
+        await query(
+          `UPDATE other_house_purchases
+           SET paid_amount = ?, due_amount = ?, payment_status = ?,
+               payment_method = ?, payment_reference = ?, paid_at = ?,
+               paid_by_name = ?, payment_notes = CONCAT(COALESCE(CONCAT(payment_notes, '\n---\n'), ''), ?::text)
+           WHERE id = ?`,
+          [
+            newLinePaid,
+            newLineDue,
+            newLineStatus,
+            paymentMethod,
+            paymentReference || null,
+            paymentDate,
+            paidByName || user.name || 'Accounts Officer',
+            noteText,
+            l.id,
+          ]
+        );
+      }
 
-      // Record day-by-day payment entry in partner_house_payments
+      const newPaidTotal = invPaidBefore + amountToPay;
+      const newDue = Math.max(0, invTotal - newPaidTotal);
+      const newStatus = newDue <= 0 ? 'paid' : 'partially_paid';
+
+      // One payment-log row for the whole invoice settlement
       try {
         await query(
           `INSERT INTO partner_house_payments (
@@ -393,12 +464,12 @@ export async function PATCH(req: NextRequest) {
             notes, received_by_name, recorded_by, created_at
           ) VALUES (?, ?, 'purchase_payment', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
-            current.house_name,
-            current.branch_id,
-            id,
-            current.tracking_number,
-            current.product_name,
-            current.serial_number,
+            lines[0].house_name,
+            lines[0].branch_id,
+            lines[0].id,
+            invNo,
+            lines.length > 1 ? `${lines[0].product_name} +${lines.length - 1} more items` : lines[0].product_name,
+            lines[0].serial_number,
             amountToPay,
             paymentMethod,
             paymentReference || null,
@@ -409,28 +480,20 @@ export async function PATCH(req: NextRequest) {
           ]
         );
       } catch (phpErr) {
-        console.warn('partner_house_payments log error:', phpErr);
+        console.warn('Failed to log settle payment in partner_house_payments:', phpErr);
       }
 
       await logAudit({
         module: 'purchases',
         action: 'other_house_lend_settled',
-        recordId: id,
-        newData: {
-          paidAmount: amountToPay,
-          totalPaid: newPaidTotal,
-          remainingDue: newDue,
-          paymentStatus: newStatus,
-          paidAt: paymentDate,
-          paymentMethod,
-          paidByName: paidByName || user.name,
-          settledByUserId: user.id,
-        },
+        recordId: lines[0].id,
+        oldData: { paid_amount: invPaidBefore, due_amount: invDueBefore },
+        newData: { paid_amount: newPaidTotal, due_amount: newDue, payment_status: newStatus, invoice_no: invNo, lines: lines.length },
       });
 
       return NextResponse.json({
         success: true,
-        message: newStatus === 'paid' ? 'Lend completely cleared and marked as Paid!' : `Partial payment of ৳${amountToPay.toLocaleString()} recorded. Remaining Due: ৳${newDue.toLocaleString()}`,
+        message: newDue <= 0 ? 'Invoice fully settled' : 'Partial payment recorded',
         paymentStatus: newStatus,
         paidAt: paymentDate,
         dueAmount: newDue,

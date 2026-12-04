@@ -182,6 +182,98 @@ function PurchasesContent() {
   const [ohGeneralNotes, setOhGeneralNotes] = useState('');
   const [addToInventory, setAddToInventory] = useState(true);
 
+  // Multi-product invoice lines (purchase form): one invoice, many products
+  type OhItem = {
+    productId: number | null; productName: string; productBrand: string; productCategory: string;
+    productModel: string; serialNumber: string; quantity: number; unitCost: string;
+    sellingPrice: string; warrantyPeriod: string;
+  };
+  const emptyOhItem = (): OhItem => ({
+    productId: null, productName: '', productBrand: '', productCategory: '', productModel: '',
+    serialNumber: '', quantity: 1, unitCost: '', sellingPrice: '', warrantyPeriod: '1 Year Official Warranty',
+  });
+  const [ohItems, setOhItems] = useState<OhItem[]>([emptyOhItem()]);
+  const ohItemsTotal = ohItems.reduce((s, it) => s + (parseFloat(it.unitCost) || 0) * (Number(it.quantity) || 1), 0);
+  const updateOhItem = (idx: number, patch: Partial<OhItem>) =>
+    setOhItems((prev) => prev.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
+  const handleOhItemCatalogSelect = (idx: number, idStr: string) => {
+    const pId = Number(idStr);
+    const found = catalogProducts.find((p) => p.id === pId);
+    if (!found) { updateOhItem(idx, { productId: null }); return; }
+    updateOhItem(idx, {
+      productId: found.id,
+      productName: found.name,
+      productBrand: found.brand_name || '',
+      productCategory: found.category_name || '',
+      unitCost: found.purchase_cost?.toString() || '',
+      sellingPrice: found.selling_price?.toString() || '',
+      warrantyPeriod: found.warranty_period || '1 Year Official Warranty',
+    });
+  };
+
+  // Multi-product invoice lines (sell form)
+  type OhsItem = {
+    productId: number | null; productName: string; productBrand: string; productCategory: string;
+    productModel: string; serialNumber: string; quantity: number; costPrice: string;
+    unitPrice: string; warrantyPeriod: string; serialOptions: any[];
+  };
+  const emptyOhsItem = (): OhsItem => ({
+    productId: null, productName: '', productBrand: '', productCategory: '', productModel: '',
+    serialNumber: '', quantity: 1, costPrice: '', unitPrice: '', warrantyPeriod: '1 Year Official Warranty',
+    serialOptions: [],
+  });
+  const [ohsItems, setOhsItems] = useState<OhsItem[]>([emptyOhsItem()]);
+  const ohsItemsTotal = ohsItems.reduce((s, it) => s + (parseFloat(it.unitPrice) || 0) * (Number(it.quantity) || 1), 0);
+  const updateOhsItem = (idx: number, patch: Partial<OhsItem>) =>
+    setOhsItems((prev) => prev.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
+  const handleOhsItemCatalogSelect = async (idx: number, idStr: string) => {
+    const pId = Number(idStr);
+    const found = catalogProducts.find((p) => p.id === pId);
+    if (!found) { updateOhsItem(idx, { productId: null, serialOptions: [] }); return; }
+    updateOhsItem(idx, {
+      productId: found.id,
+      productName: found.name,
+      productBrand: found.brand_name || '',
+      productCategory: found.category_name || '',
+      costPrice: found.purchase_cost?.toString() || '0',
+      unitPrice: found.selling_price?.toString() || '',
+      warrantyPeriod: found.warranty_period || '1 Year Official Warranty',
+    });
+    try {
+      const res = await fetch(`/api/admin/pos/serials?productId=${found.id}&branchId=${ohsBranchId}`);
+      const data = await res.json();
+      if (data.success && Array.isArray(data.serials)) {
+        updateOhsItem(idx, {
+          serialOptions: data.serials,
+          serialNumber: data.serials.length > 0 ? data.serials[0].serial_number : '',
+        });
+      }
+    } catch { /* manual serial entry still available */ }
+  };
+
+  // Full-invoice view (what the ledger's Voucher No links to)
+  const [invoiceView, setInvoiceView] = useState<{ type: 'purchase' | 'sale'; no: string } | null>(null);
+  const [invoiceData, setInvoiceData] = useState<any>(null);
+  const [invoiceLoading, setInvoiceLoading] = useState(false);
+  const openInvoice = async (type: 'purchase' | 'sale', no: string) => {
+    if (!no) return;
+    setLedgerData(null); // close the ledger so the invoice stands alone (and prints cleanly)
+    setInvoiceView({ type, no });
+    setInvoiceData(null);
+    setInvoiceLoading(true);
+    try {
+      const res = await fetch(`/api/admin/purchases/other-house/invoice?type=${type}&no=${encodeURIComponent(no)}`);
+      const data = await res.json();
+      if (data.success) setInvoiceData(data);
+    } catch { /* modal shows a not-found state */ } finally {
+      setInvoiceLoading(false);
+    }
+  };
+
+  // Invoice summaries shown inside the settle modals (payments settle the whole invoice)
+  const [settleInvoice, setSettleInvoice] = useState<{ no: string; count: number; total: number; due: number } | null>(null);
+  const [settleSaleInvoice, setSettleSaleInvoice] = useState<{ no: string; count: number; total: number; due: number } | null>(null);
+
   // Lend Settlement Modal states
   const [settleModalItem, setSettleModalItem] = useState<OtherHousePurchase | null>(null);
   const [settleAmount, setSettleAmount] = useState('');
@@ -426,22 +518,23 @@ function PurchasesContent() {
       setSubmittingOhs(false);
       return;
     }
-    if (!ohsProductName.trim()) {
-      setOhsErrorMsg('Please specify the Product Name.');
-      setSubmittingOhs(false);
-      return;
-    }
-    if (!ohsSerialNumber.trim()) {
-      setOhsErrorMsg('Product Serial Number (SN) is strictly required.');
-      setSubmittingOhs(false);
-      return;
-    }
-
-    const calculatedTotal = (parseFloat(ohsUnitPrice) || 0) * (Number(ohsQuantity) || 1);
-    if (calculatedTotal <= 0) {
-      setOhsErrorMsg('Unit price and total amount must be greater than 0.');
-      setSubmittingOhs(false);
-      return;
+    for (let i = 0; i < ohsItems.length; i++) {
+      const it = ohsItems[i];
+      if (!it.productName.trim()) {
+        setOhsErrorMsg(`Item ${i + 1}: please specify the Product Name.`);
+        setSubmittingOhs(false);
+        return;
+      }
+      if (!it.serialNumber.trim()) {
+        setOhsErrorMsg(`Item ${i + 1}: Product Serial Number (SN) is strictly required.`);
+        setSubmittingOhs(false);
+        return;
+      }
+      if (!it.unitPrice || Number(it.unitPrice) <= 0) {
+        setOhsErrorMsg(`Item ${i + 1}: unit price must be greater than 0.`);
+        setSubmittingOhs(false);
+        return;
+      }
     }
 
     try {
@@ -454,19 +547,20 @@ function PurchasesContent() {
           housePhone: ohsHousePhone,
           houseAddress: ohsHouseAddress,
           branchId: ohsBranchId,
-          productId: ohsSelectedProductId,
-          productName: ohsProductName,
-          productBrand: ohsProductBrand,
-          productCategory: ohsProductCategory,
-          productModel: ohsProductModel,
-          serialNumber: ohsSerialNumber,
-          quantity: Number(ohsQuantity) || 1,
-          costPrice: parseFloat(ohsCostPrice || '0'),
-          unitPrice: parseFloat(ohsUnitPrice),
-          totalAmount: calculatedTotal,
-          warrantyPeriod: ohsWarrantyPeriod,
+          items: ohsItems.map((it) => ({
+            productId: it.productId,
+            productName: it.productName,
+            productBrand: it.productBrand,
+            productCategory: it.productCategory,
+            productModel: it.productModel,
+            serialNumber: it.serialNumber,
+            quantity: Number(it.quantity) || 1,
+            costPrice: parseFloat(it.costPrice || '0'),
+            unitPrice: parseFloat(it.unitPrice),
+            warrantyPeriod: it.warrantyPeriod,
+          })),
           isLend: ohsIsLend,
-          paidAmount: ohsIsLend ? parseFloat(ohsPaidAmount || '0') : calculatedTotal,
+          paidAmount: ohsIsLend ? parseFloat(ohsPaidAmount || '0') : ohsItemsTotal,
           paymentMethod: ohsIsLend ? (ohsPaidAmount ? ohsPaymentMethod : null) : ohsPaymentMethod,
           paymentReference: ohsPaymentReference,
           receivedByName: ohsReceivedByName,
@@ -487,15 +581,7 @@ function PurchasesContent() {
       setOhsHouseContact('');
       setOhsHousePhone('');
       setOhsHouseAddress('');
-      setOhsSelectedProductId(null);
-      setOhsProductName('');
-      setOhsProductBrand('');
-      setOhsProductCategory('');
-      setOhsProductModel('');
-      setOhsSerialNumber('');
-      setOhsQuantity(1);
-      setOhsCostPrice('');
-      setOhsUnitPrice('');
+      setOhsItems([emptyOhsItem()]);
       setOhsPaidAmount('');
       setOhsPaymentReference('');
       setOhsGeneralNotes('');
@@ -512,9 +598,20 @@ function PurchasesContent() {
   };
 
   // Open Settle Sale Lend / Collect Receivable Modal
-  const openSettleSaleModal = (item: OtherHouseSale) => {
+  const openSettleSaleModal = async (item: OtherHouseSale) => {
     setSettleSaleModalItem(item);
     setSettleSaleAmount(item.due_amount.toString());
+    setSettleSaleInvoice(null);
+    if (item.invoice_no) {
+      try {
+        const r = await fetch(`/api/admin/purchases/other-house/invoice?type=sale&no=${encodeURIComponent(item.invoice_no)}`);
+        const d = await r.json();
+        if (d.success) {
+          setSettleSaleInvoice({ no: item.invoice_no, count: d.lines.length, total: d.invoice.total, due: d.invoice.due });
+          setSettleSaleAmount(String(d.invoice.due));
+        }
+      } catch { /* fall back to the single-line amounts */ }
+    }
     setSettleSaleMethod('Cash');
     setSettleSaleRef('');
     setSettleSaleNotes('');
@@ -959,23 +1056,24 @@ function PurchasesContent() {
       setSubmittingOh(false);
       return;
     }
-    if (!productName.trim()) {
-      setOhErrorMsg('Please provide product details / name.');
-      setSubmittingOh(false);
-      return;
+    for (let i = 0; i < ohItems.length; i++) {
+      const it = ohItems[i];
+      if (!it.productName.trim()) {
+        setOhErrorMsg(`Item ${i + 1}: please provide the product name.`);
+        setSubmittingOh(false);
+        return;
+      }
+      if (!it.serialNumber.trim()) {
+        setOhErrorMsg(`Item ${i + 1}: serial number is required to track hardware units from other houses.`);
+        setSubmittingOh(false);
+        return;
+      }
+      if (!it.unitCost || Number(it.unitCost) <= 0) {
+        setOhErrorMsg(`Item ${i + 1}: please specify a valid purchase unit cost.`);
+        setSubmittingOh(false);
+        return;
+      }
     }
-    if (!serialNumber.trim()) {
-      setOhErrorMsg('Serial number is required to track hardware units from other houses.');
-      setSubmittingOh(false);
-      return;
-    }
-    if (!unitCost || Number(unitCost) <= 0) {
-      setOhErrorMsg('Please specify a valid purchase unit cost.');
-      setSubmittingOh(false);
-      return;
-    }
-
-    const calculatedTotal = Number(unitCost) * (quantity || 1);
 
     try {
       const res = await fetch('/api/admin/purchases/other-house', {
@@ -987,19 +1085,20 @@ function PurchasesContent() {
           housePhone,
           houseAddress,
           branchId,
-          productId: selectedProductId,
-          productName,
-          productBrand,
-          productCategory,
-          productModel,
-          serialNumber,
-          quantity: Number(quantity) || 1,
-          unitCost: parseFloat(unitCost),
-          totalCost: calculatedTotal,
-          sellingPrice: sellingPrice ? parseFloat(sellingPrice) : 0,
-          warrantyPeriod,
+          items: ohItems.map((it) => ({
+            productId: it.productId,
+            productName: it.productName,
+            productBrand: it.productBrand,
+            productCategory: it.productCategory,
+            productModel: it.productModel,
+            serialNumber: it.serialNumber,
+            quantity: Number(it.quantity) || 1,
+            unitCost: parseFloat(it.unitCost),
+            sellingPrice: it.sellingPrice ? parseFloat(it.sellingPrice) : 0,
+            warrantyPeriod: it.warrantyPeriod,
+          })),
           isLend, // Brought in lend
-          paidAmount: isLend ? parseFloat(ohPaidAmount || '0') : calculatedTotal,
+          paidAmount: isLend ? parseFloat(ohPaidAmount || '0') : ohItemsTotal,
           paymentMethod: isLend ? (ohPaidAmount ? ohPaymentMethod : null) : ohPaymentMethod,
           paymentReference: ohPaymentReference,
           paidByName: ohPaidByName,
@@ -1021,15 +1120,7 @@ function PurchasesContent() {
       setHouseContact('');
       setHousePhone('');
       setHouseAddress('');
-      setSelectedProductId(null);
-      setProductName('');
-      setProductBrand('');
-      setProductCategory('');
-      setProductModel('');
-      setSerialNumber('');
-      setQuantity(1);
-      setUnitCost('');
-      setSellingPrice('');
+      setOhItems([emptyOhItem()]);
       setOhPaidAmount('');
       setOhPaymentReference('');
       setOhGeneralNotes('');
@@ -1037,6 +1128,7 @@ function PurchasesContent() {
       setIsOhModalOpen(false);
 
       fetchOtherHousePurchases();
+      fetchPartnerHouses();
     } catch (err: any) {
       setOhErrorMsg(err.message || 'Error communicating with server.');
     } finally {
@@ -1045,9 +1137,21 @@ function PurchasesContent() {
   };
 
   // Open Lend Settlement Modal
-  const openSettleModal = (item: OtherHousePurchase) => {
+  const openSettleModal = async (item: OtherHousePurchase) => {
     setSettleModalItem(item);
     setSettleAmount(item.due_amount.toString());
+    setSettleInvoice(null);
+    const invNo = (item as any).invoice_no || item.tracking_number;
+    if (invNo) {
+      try {
+        const r = await fetch(`/api/admin/purchases/other-house/invoice?type=purchase&no=${encodeURIComponent(invNo)}`);
+        const d = await r.json();
+        if (d.success) {
+          setSettleInvoice({ no: invNo, count: d.lines.length, total: d.invoice.total, due: d.invoice.due });
+          setSettleAmount(String(d.invoice.due));
+        }
+      } catch { /* fall back to the single-line amounts */ }
+    }
     setSettleMethod('Cash');
     setSettleRef('');
     setSettleNotes('');
@@ -1567,9 +1671,21 @@ function PurchasesContent() {
                         >
                           {/* Tracking & Date */}
                           <td className="py-3.5 px-4">
-                            <span className="font-mono font-bold text-slate-900 dark:text-white block">
-                              {oh.tracking_number}
-                            </span>
+                            <button
+                              type="button"
+                              onClick={() => openInvoice('purchase', (oh as any).invoice_no || oh.tracking_number)}
+                              className="font-mono font-bold text-sky-600 dark:text-cyan-400 hover:underline block text-left"
+                              title="Open the full invoice"
+                            >
+                              {(oh as any).invoice_no || oh.tracking_number}
+                            </button>
+                            {(() => {
+                              const invKey = (oh as any).invoice_no || oh.tracking_number;
+                              const n = otherHousePurchases.filter((x) => ((x as any).invoice_no || x.tracking_number) === invKey).length;
+                              return n > 1 ? (
+                                <span className="text-[10px] font-bold text-slate-400 block">{n} products on this invoice</span>
+                              ) : null;
+                            })()}
                             <span className="text-[10px] text-slate-400 block whitespace-nowrap">
                               {new Date(oh.created_at).toLocaleDateString()}
                             </span>
@@ -1985,9 +2101,20 @@ function PurchasesContent() {
                         >
                           {/* Invoice & Date */}
                           <td className="py-3.5 px-4">
-                            <span className="font-mono font-bold text-slate-900 dark:text-white block">
+                            <button
+                              type="button"
+                              onClick={() => openInvoice('sale', sale.invoice_no)}
+                              className="font-mono font-bold text-sky-600 dark:text-cyan-400 hover:underline block text-left"
+                              title="Open the full invoice"
+                            >
                               {sale.invoice_no}
-                            </span>
+                            </button>
+                            {(() => {
+                              const n = otherHouseSales.filter((x) => x.invoice_no === sale.invoice_no).length;
+                              return n > 1 ? (
+                                <span className="text-[10px] font-bold text-slate-400 block">{n} products on this invoice</span>
+                              ) : null;
+                            })()}
                             <span className="text-[10px] text-slate-400 block whitespace-nowrap">
                               {new Date(sale.created_at).toLocaleDateString()}
                             </span>
@@ -2543,136 +2670,103 @@ function PurchasesContent() {
                 </div>
               </div>
 
-              {/* Product Details & Serial Number */}
+              {/* Products on this invoice — one invoice can hold many products, any category */}
               <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-slate-800 space-y-3">
-                <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  <Tag className="w-4 h-4 text-sky-500" />
-                  <span>Product Details & Serial Number</span>
-                </span>
-
-                {/* Optional catalog product selector */}
-                <div>
-                  <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Link to Catalog Product (Optional Autofill)
-                  </label>
-                  <select
-                    value={selectedProductId || ''}
-                    onChange={(e) => handleCatalogProductSelect(e.target.value)}
-                    className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none"
-                  >
-                    <option value="">-- Manual Custom Product Entry --</option>
-                    {catalogProducts.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.sku}) - ৳{p.purchase_cost}
-                      </option>
-                    ))}
-                  </select>
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <Tag className="w-4 h-4 text-sky-500" />
+                    <span>Products on this Invoice</span>
+                  </span>
+                  <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                    Invoice Total: ৳{ohItemsTotal.toLocaleString()}
+                  </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="sm:col-span-2">
-                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      Product Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={productName}
-                      onChange={(e) => setProductName(e.target.value)}
-                      placeholder="e.g. MSI GeForce RTX 4070 Ti SUPER 16G Ventus"
-                      className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none"
-                    />
-                  </div>
+                {ohItems.map((it, idx) => (
+                  <div key={idx} className="p-3 rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-black uppercase tracking-wide text-slate-500">Item {idx + 1}</span>
+                      <span className="flex items-center gap-3">
+                        <span className="text-[11px] font-bold text-sky-600 dark:text-cyan-400">
+                          Line Total: ৳{((parseFloat(it.unitCost) || 0) * (Number(it.quantity) || 1)).toLocaleString()}
+                        </span>
+                        {ohItems.length > 1 && (
+                          <button type="button" onClick={() => setOhItems((prev) => prev.filter((_, i) => i !== idx))} className="text-[11px] font-bold text-rose-500 hover:text-rose-600">
+                            Remove
+                          </button>
+                        )}
+                      </span>
+                    </div>
 
-                  <div>
-                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      Brand / Category
-                    </label>
-                    <input
-                      type="text"
-                      value={productBrand}
-                      onChange={(e) => setProductBrand(e.target.value)}
-                      placeholder="e.g. MSI / GPU"
-                      className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none"
-                    />
-                  </div>
-                </div>
+                    <div>
+                      <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                        Link to Catalog Product (Optional Autofill)
+                      </label>
+                      <select
+                        value={it.productId || ''}
+                        onChange={(e) => handleOhItemCatalogSelect(idx, e.target.value)}
+                        className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none"
+                      >
+                        <option value="">-- Manual Custom Product Entry --</option>
+                        {catalogProducts.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name} ({p.sku}) - ৳{p.purchase_cost}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-                {/* CRITICAL: SERIAL NUMBER INPUT */}
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30">
-                  <label className="block font-bold text-amber-900 dark:text-amber-300 mb-1 flex items-center justify-between">
-                    <span>Hardware Serial Number (S/N) *</span>
-                    <span className="text-[10px] font-normal text-amber-700 dark:text-amber-400">
-                      Crucial for warranty & house tracking
-                    </span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={serialNumber}
-                    onChange={(e) => setSerialNumber(e.target.value)}
-                    placeholder="e.g. SN-MSI-4070-881923 (or comma separated if multiple)"
-                    className="w-full bg-white dark:bg-navy-900 border border-amber-400 dark:border-amber-600 rounded-xl px-3 py-2 text-slate-900 dark:text-cyan-300 font-mono text-xs font-bold focus:outline-none"
-                  />
-                </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <div className="sm:col-span-2">
+                        <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Product Name *</label>
+                        <input type="text" required value={it.productName} onChange={(e) => updateOhItem(idx, { productName: e.target.value })} placeholder="e.g. MSI GeForce RTX 4070 Ti SUPER 16G Ventus" className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none" />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Brand</label>
+                        <input type="text" value={it.productBrand} onChange={(e) => updateOhItem(idx, { productBrand: e.target.value })} placeholder="e.g. MSI" className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none" />
+                      </div>
+                    </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div>
-                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      Quantity
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      required
-                      value={quantity}
-                      onChange={(e) => setQuantity(parseInt(e.target.value) || 1)}
-                      className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none"
-                    />
-                  </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Category</label>
+                        <input type="text" value={it.productCategory} onChange={(e) => updateOhItem(idx, { productCategory: e.target.value })} placeholder="e.g. Graphics Card" className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none" />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Model</label>
+                        <input type="text" value={it.productModel} onChange={(e) => updateOhItem(idx, { productModel: e.target.value })} placeholder="Model (optional)" className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none" />
+                      </div>
+                    </div>
 
-                  <div>
-                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      Unit Purchase Cost (৳) *
-                    </label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      required
-                      value={unitCost}
-                      onChange={(e) => setUnitCost(e.target.value)}
-                      placeholder="105000"
-                      className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none"
-                    />
-                  </div>
+                    <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30">
+                      <label className="block font-bold text-amber-900 dark:text-amber-300 mb-1">Hardware Serial Number (S/N) *</label>
+                      <input type="text" required value={it.serialNumber} onChange={(e) => updateOhItem(idx, { serialNumber: e.target.value })} placeholder="e.g. SN-MSI-4070-881923" className="w-full bg-white dark:bg-navy-900 border border-amber-400 dark:border-amber-600 rounded-xl px-3 py-2 text-slate-900 dark:text-cyan-300 font-mono text-xs font-bold focus:outline-none" />
+                    </div>
 
-                  <div>
-                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      Expected Selling (৳)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={sellingPrice}
-                      onChange={(e) => setSellingPrice(e.target.value)}
-                      placeholder="115000"
-                      className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none"
-                    />
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      <div>
+                        <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Quantity</label>
+                        <input type="number" min="1" required value={it.quantity} onChange={(e) => updateOhItem(idx, { quantity: parseInt(e.target.value) || 1 })} className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none" />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Unit Cost (৳) *</label>
+                        <input type="number" step="0.01" required value={it.unitCost} onChange={(e) => updateOhItem(idx, { unitCost: e.target.value })} placeholder="105000" className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none" />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Expected Selling (৳)</label>
+                        <input type="number" step="0.01" value={it.sellingPrice} onChange={(e) => updateOhItem(idx, { sellingPrice: e.target.value })} placeholder="115000" className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none" />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Warranty Period</label>
+                        <input type="text" value={it.warrantyPeriod} onChange={(e) => updateOhItem(idx, { warrantyPeriod: e.target.value })} placeholder="e.g. 3 Years" className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none" />
+                      </div>
+                    </div>
                   </div>
+                ))}
 
-                  <div>
-                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      Warranty Period
-                    </label>
-                    <input
-                      type="text"
-                      value={warrantyPeriod}
-                      onChange={(e) => setWarrantyPeriod(e.target.value)}
-                      placeholder="e.g. 3 Years"
-                      className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none"
-                    />
-                  </div>
-                </div>
+                <button type="button" onClick={() => setOhItems((prev) => [...prev, emptyOhItem()])} className="w-full py-2 rounded-xl border border-dashed border-sky-400 text-sky-600 dark:text-cyan-400 text-xs font-bold hover:bg-sky-50 dark:hover:bg-navy-800 transition-colors">
+                  + Add Another Product to this Invoice
+                </button>
 
                 <div className="flex items-center gap-2 pt-1">
                   <input
@@ -2696,7 +2790,7 @@ function PurchasesContent() {
                     <span>Lend & Payment Settlement Terms</span>
                   </span>
                   <span className="text-[10px] text-amber-800 dark:text-amber-400 font-semibold">
-                    Total Sourcing Cost: ৳{(Number(unitCost || 0) * (quantity || 1)).toLocaleString()}
+                    Total Sourcing Cost: ৳{ohItemsTotal.toLocaleString()}
                   </span>
                 </div>
 
@@ -2905,6 +2999,11 @@ function PurchasesContent() {
                       <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">Source Partner House</span>
                       <span className="font-bold text-slate-900 dark:text-white text-xs">{settleModalItem.house_name}</span>
                       <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">{settleModalItem.product_name}</p>
+                      {settleInvoice && settleInvoice.count > 1 && (
+                        <p className="text-[11px] font-bold text-sky-600 dark:text-cyan-400 mt-1">
+                          Invoice {settleInvoice.no} has {settleInvoice.count} products — Total ৳{settleInvoice.total.toLocaleString()} · Due ৳{settleInvoice.due.toLocaleString()}. This payment settles the whole invoice.
+                        </p>
+                      )}
                     </div>
                     <span className="font-mono font-bold text-[11px] text-sky-600 dark:text-cyan-400 bg-sky-500/10 px-2 py-0.5 rounded-md border border-sky-500/20 shrink-0">
                       S/N: {settleModalItem.serial_number}
@@ -3479,163 +3578,117 @@ function PurchasesContent() {
                   </div>
                 </div>
 
-                {/* Product & Available Serial Selection */}
+                {/* Products on this invoice — one invoice can hold many products, any category */}
                 <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-slate-800 space-y-3">
-                  <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                    <Tag className="w-4 h-4 text-emerald-500" />
-                    <span>Product & Serial Number from Inventory</span>
-                  </span>
-
-                  {/* Catalog Selector */}
-                  <div>
-                    <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                      Choose Product from Catalog (Autofill stock & serials)
-                    </label>
-                    <select
-                      value={ohsSelectedProductId || ''}
-                      onChange={(e) => handleSelectProductForSale(e.target.value)}
-                      className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none"
-                    >
-                      <option value="">-- Choose Catalog Product --</option>
-                      {catalogProducts.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} ({p.sku}) - Retail: ৳{p.selling_price || 0}
-                        </option>
-                      ))}
-                    </select>
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                      <Tag className="w-4 h-4 text-emerald-500" />
+                      <span>Products on this Invoice</span>
+                    </span>
+                    <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                      Invoice Total: ৳{ohsItemsTotal.toLocaleString()}
+                    </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="sm:col-span-2">
-                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Product Description *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={ohsProductName}
-                        onChange={(e) => setOhsProductName(e.target.value)}
-                        placeholder="e.g. ASUS ROG Strix GeForce RTX 4080 OC 16GB"
-                        className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Brand / Model
-                      </label>
-                      <input
-                        type="text"
-                        value={ohsProductBrand}
-                        onChange={(e) => setOhsProductBrand(e.target.value)}
-                        placeholder="e.g. ASUS / ROG"
-                        className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  {/* SERIAL NUMBER PICKER */}
-                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <label className="font-bold text-emerald-900 dark:text-emerald-300 flex items-center gap-1">
-                        <span>Hardware Serial Number (S/N) *</span>
-                        {availableSerialsList.length > 0 && (
-                          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-emerald-600 text-white font-bold">
-                            {availableSerialsList.length} in Branch Stock
+                  {ohsItems.map((it, idx) => (
+                    <div key={idx} className="p-3 rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-black uppercase tracking-wide text-slate-500">Item {idx + 1}</span>
+                        <span className="flex items-center gap-3">
+                          <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                            Line Total: ৳{((parseFloat(it.unitPrice) || 0) * (Number(it.quantity) || 1)).toLocaleString()}
                           </span>
-                        )}
-                      </label>
-                      {loadingAvailableSerials && (
-                        <span className="text-[10px] text-emerald-600 flex items-center gap-1">
-                          <RefreshCw className="w-3 h-3 animate-spin" />
-                          <span>Checking stock serials...</span>
+                          {ohsItems.length > 1 && (
+                            <button type="button" onClick={() => setOhsItems((prev) => prev.filter((_, i) => i !== idx))} className="text-[11px] font-bold text-rose-500 hover:text-rose-600">
+                              Remove
+                            </button>
+                          )}
                         </span>
-                      )}
-                    </div>
+                      </div>
 
-                    {availableSerialsList.length > 0 ? (
-                      <div className="space-y-1.5">
+                      <div>
+                        <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                          Choose Product from Catalog (Autofill stock & serials)
+                        </label>
                         <select
-                          value={ohsSerialNumber}
-                          onChange={(e) => setOhsSerialNumber(e.target.value)}
-                          className="w-full bg-white dark:bg-navy-900 border border-emerald-400 dark:border-emerald-600 rounded-xl px-3 py-2 text-slate-900 dark:text-emerald-300 font-mono text-xs font-bold focus:outline-none"
+                          value={it.productId || ''}
+                          onChange={(e) => handleOhsItemCatalogSelect(idx, e.target.value)}
+                          className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none"
                         >
-                          <option value="">-- Select Serial from Branch Stock --</option>
-                          {availableSerialsList.map((s) => (
-                            <option key={s.id || s.serial_number} value={s.serial_number}>
-                              {s.serial_number} {s.warranty_expiry ? `(Warranty: ${new Date(s.warranty_expiry).toLocaleDateString()})` : ''}
+                          <option value="">-- Choose Catalog Product --</option>
+                          {catalogProducts.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name} ({p.sku}) - Retail: ৳{p.selling_price || 0}
                             </option>
                           ))}
                         </select>
-                        <div className="flex items-center justify-between text-[10px] text-slate-400">
-                          <span>Or type manual serial below if untracked:</span>
-                          <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">{ohsSerialNumber}</span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div className="sm:col-span-2">
+                          <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Product Name *</label>
+                          <input type="text" required value={it.productName} onChange={(e) => updateOhsItem(idx, { productName: e.target.value })} placeholder="e.g. ASUS ROG Strix GeForce RTX 4080 OC 16GB" className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none" />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Brand</label>
+                          <input type="text" value={it.productBrand} onChange={(e) => updateOhsItem(idx, { productBrand: e.target.value })} placeholder="e.g. ASUS" className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none" />
                         </div>
                       </div>
-                    ) : null}
 
-                    <input
-                      type="text"
-                      required
-                      value={ohsSerialNumber}
-                      onChange={(e) => setOhsSerialNumber(e.target.value)}
-                      placeholder="e.g. SN-ASUS-4080-99210"
-                      className="w-full bg-white dark:bg-navy-900 border border-emerald-400 dark:border-emerald-600 rounded-xl px-3 py-2 text-slate-900 dark:text-emerald-300 font-mono text-xs font-bold focus:outline-none"
-                    />
-                  </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Category</label>
+                          <input type="text" value={it.productCategory} onChange={(e) => updateOhsItem(idx, { productCategory: e.target.value })} placeholder="e.g. Graphics Card" className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none" />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Model</label>
+                          <input type="text" value={it.productModel} onChange={(e) => updateOhsItem(idx, { productModel: e.target.value })} placeholder="Model (optional)" className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none" />
+                        </div>
+                      </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div>
-                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Quantity
-                      </label>
-                      <input
-                        type="number"
-                        min="1"
-                        required
-                        value={ohsQuantity}
-                        onChange={(e) => setOhsQuantity(parseInt(e.target.value) || 1)}
-                        className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none"
-                      />
-                    </div>
+                      <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 space-y-1.5">
+                        <label className="block font-bold text-emerald-900 dark:text-emerald-300">Hardware Serial Number (S/N) *</label>
+                        {it.serialOptions.length > 0 && (
+                          <select
+                            value={it.serialNumber}
+                            onChange={(e) => updateOhsItem(idx, { serialNumber: e.target.value })}
+                            className="w-full bg-white dark:bg-navy-900 border border-emerald-400 dark:border-emerald-600 rounded-xl px-3 py-2 text-slate-900 dark:text-emerald-300 font-mono text-xs font-bold focus:outline-none"
+                          >
+                            <option value="">-- Select Serial from Branch Stock --</option>
+                            {it.serialOptions.map((s: any) => (
+                              <option key={s.id || s.serial_number} value={s.serial_number}>
+                                {s.serial_number} {s.warranty_expiry ? `(Warranty: ${new Date(s.warranty_expiry).toLocaleDateString()})` : ''}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        <input type="text" required value={it.serialNumber} onChange={(e) => updateOhsItem(idx, { serialNumber: e.target.value })} placeholder="e.g. SN-ASUS-4080-99210" className="w-full bg-white dark:bg-navy-900 border border-emerald-400 dark:border-emerald-600 rounded-xl px-3 py-2 text-slate-900 dark:text-emerald-300 font-mono text-xs font-bold focus:outline-none" />
+                      </div>
 
-                    <div>
-                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Sale Unit Price (৳) *
-                      </label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        required
-                        value={ohsUnitPrice}
-                        onChange={(e) => setOhsUnitPrice(e.target.value)}
-                        placeholder="145000"
-                        className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none font-bold"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Total Amount (৳)
-                      </label>
-                      <div className="w-full bg-slate-100 dark:bg-navy-800 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-emerald-600 dark:text-emerald-400 font-black text-xs">
-                        ৳{((parseFloat(ohsUnitPrice) || 0) * (Number(ohsQuantity) || 1)).toLocaleString()}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div>
+                          <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Quantity</label>
+                          <input type="number" min="1" required value={it.quantity} onChange={(e) => updateOhsItem(idx, { quantity: parseInt(e.target.value) || 1 })} className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none" />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Sale Unit Price (৳) *</label>
+                          <input type="number" step="0.01" required value={it.unitPrice} onChange={(e) => updateOhsItem(idx, { unitPrice: e.target.value })} placeholder="145000" className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none font-bold" />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Cost Price (৳)</label>
+                          <input type="number" step="0.01" value={it.costPrice} onChange={(e) => updateOhsItem(idx, { costPrice: e.target.value })} placeholder="0" className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none" />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Warranty Period</label>
+                          <input type="text" value={it.warrantyPeriod} onChange={(e) => updateOhsItem(idx, { warrantyPeriod: e.target.value })} placeholder="e.g. 3 Years Official" className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none" />
+                        </div>
                       </div>
                     </div>
+                  ))}
 
-                    <div>
-                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Warranty Period
-                      </label>
-                      <input
-                        type="text"
-                        value={ohsWarrantyPeriod}
-                        onChange={(e) => setOhsWarrantyPeriod(e.target.value)}
-                        placeholder="e.g. 3 Years Official"
-                        className="w-full bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none"
-                      />
-                    </div>
-                  </div>
+                  <button type="button" onClick={() => setOhsItems((prev) => [...prev, emptyOhsItem()])} className="w-full py-2 rounded-xl border border-dashed border-emerald-400 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-50 dark:hover:bg-navy-800 transition-colors">
+                    + Add Another Product to this Invoice
+                  </button>
                 </div>
 
                 {/* PAYMENT & LEND TERMS */}
@@ -3646,7 +3699,7 @@ function PurchasesContent() {
                       <span>Sale & Credit / Lend Terms</span>
                     </span>
                     <span className="text-[10px] text-emerald-800 dark:text-emerald-400 font-semibold">
-                      Total Invoiced: ৳{((parseFloat(ohsUnitPrice) || 0) * (Number(ohsQuantity) || 1)).toLocaleString()}
+                      Total Invoiced: ৳{ohsItemsTotal.toLocaleString()}
                     </span>
                   </div>
 
@@ -3855,6 +3908,11 @@ function PurchasesContent() {
                       <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">Buyer Partner House</span>
                       <span className="font-bold text-slate-900 dark:text-white text-xs">{settleSaleModalItem.house_name}</span>
                       <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">{settleSaleModalItem.product_name}</p>
+                      {settleSaleInvoice && settleSaleInvoice.count > 1 && (
+                        <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+                          Invoice {settleSaleInvoice.no} has {settleSaleInvoice.count} products — Total ৳{settleSaleInvoice.total.toLocaleString()} · Due ৳{settleSaleInvoice.due.toLocaleString()}. This collection settles the whole invoice.
+                        </p>
+                      )}
                     </div>
                     <span className="font-mono font-bold text-[11px] text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20 shrink-0">
                       S/N: {settleSaleModalItem.serial_number}
@@ -4064,6 +4122,145 @@ function PurchasesContent() {
       {/* ======================================================== */}
       {/* MODAL 3.3: PRINTABLE A4 DELIVERY CHALLAN & B2B INVOICE    */}
       {/* ======================================================== */}
+      {/* Full Invoice View — every product line on the invoice + its payment history.
+          The ledger's Voucher No and the list invoice numbers open this. */}
+      {invoiceView && (
+        <div className="fixed inset-0 z-[95] flex items-start justify-center p-4 bg-slate-950/60 backdrop-blur-sm overflow-y-auto">
+          <div className="bg-white dark:bg-navy-900 w-full max-w-3xl rounded-3xl shadow-2xl overflow-hidden my-8">
+            <div id="invoice-print-area" className="p-6 sm:p-8">
+              <div className="text-center border-b-2 border-slate-800 pb-4">
+                <div className="text-2xl font-black tracking-wide text-slate-900">{siteName}</div>
+                <div className="text-xs text-slate-600 mt-0.5">
+                  {invoiceView.type === 'purchase' ? 'Purchase Invoice — Procured from Partner House' : 'Sales Invoice — Sold to Partner House'}
+                </div>
+                <div className="font-mono font-bold text-sm mt-1.5">{invoiceView.no}</div>
+              </div>
+
+              {invoiceLoading ? (
+                <div className="py-12 text-center text-sm text-slate-500">Loading invoice…</div>
+              ) : !invoiceData ? (
+                <div className="py-12 text-center text-sm text-rose-500 font-semibold">Invoice could not be loaded.</div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-4 text-xs">
+                    <div>
+                      <div className="text-slate-400 font-bold uppercase tracking-wide text-[10px]">Partner House</div>
+                      <div className="font-bold text-slate-900 text-sm mt-0.5">{invoiceData.invoice.house_name}</div>
+                      {invoiceData.invoice.house_contact && <div className="text-slate-500">Attn: {invoiceData.invoice.house_contact}</div>}
+                      {invoiceData.invoice.house_phone && <div className="text-slate-500">{invoiceData.invoice.house_phone}</div>}
+                    </div>
+                    <div>
+                      <div className="text-slate-400 font-bold uppercase tracking-wide text-[10px]">Address</div>
+                      <div className="text-slate-700 mt-0.5">{invoiceData.invoice.house_address || '—'}</div>
+                    </div>
+                    <div>
+                      <div className="text-slate-400 font-bold uppercase tracking-wide text-[10px]">Date</div>
+                      <div className="font-semibold text-slate-800 mt-0.5">{new Date(invoiceData.invoice.date).toLocaleString()}</div>
+                    </div>
+                    <div>
+                      <div className="text-slate-400 font-bold uppercase tracking-wide text-[10px]">Payment Status</div>
+                      <div className="font-bold mt-0.5">
+                        {invoiceData.invoice.payment_status === 'paid' ? (
+                          <span className="text-emerald-600">PAID IN FULL</span>
+                        ) : invoiceData.invoice.payment_status === 'partially_paid' ? (
+                          <span className="text-amber-600">PARTIALLY PAID</span>
+                        ) : (
+                          <span className="text-rose-600">ON LEND / DUE</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <table className="w-full text-xs border border-slate-300">
+                    <thead>
+                      <tr className="bg-slate-100 text-slate-700">
+                        <th className="border border-slate-300 px-2 py-1.5 text-left w-8">#</th>
+                        <th className="border border-slate-300 px-2 py-1.5 text-left">Product</th>
+                        <th className="border border-slate-300 px-2 py-1.5 text-left">Serial</th>
+                        <th className="border border-slate-300 px-2 py-1.5 text-right w-12">Qty</th>
+                        <th className="border border-slate-300 px-2 py-1.5 text-right">Unit Price</th>
+                        <th className="border border-slate-300 px-2 py-1.5 text-right">Line Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {invoiceData.lines.map((l: any, i: number) => {
+                        const unit = invoiceView.type === 'purchase' ? Number(l.unit_cost || 0) : Number(l.unit_price || 0);
+                        const lineTotal = invoiceView.type === 'purchase' ? Number(l.total_cost || 0) : Number(l.total_amount || 0);
+                        return (
+                          <tr key={l.id}>
+                            <td className="border border-slate-300 px-2 py-1.5">{i + 1}</td>
+                            <td className="border border-slate-300 px-2 py-1.5">
+                              <div className="font-semibold text-slate-900">{l.product_name}</div>
+                              <div className="text-[10px] text-slate-500">
+                                {[l.product_brand, l.product_category, l.product_model].filter(Boolean).join(' · ')}
+                                {l.warranty_period ? ` · Warranty: ${l.warranty_period}` : ''}
+                              </div>
+                            </td>
+                            <td className="border border-slate-300 px-2 py-1.5 font-mono">{l.serial_number}</td>
+                            <td className="border border-slate-300 px-2 py-1.5 text-right">{l.quantity}</td>
+                            <td className="border border-slate-300 px-2 py-1.5 text-right">৳{unit.toLocaleString()}</td>
+                            <td className="border border-slate-300 px-2 py-1.5 text-right font-bold">৳{lineTotal.toLocaleString()}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr className="bg-slate-50 font-bold">
+                        <td colSpan={5} className="border border-slate-300 px-2 py-1.5 text-right">Invoice Total</td>
+                        <td className="border border-slate-300 px-2 py-1.5 text-right">৳{Number(invoiceData.invoice.total).toLocaleString()}</td>
+                      </tr>
+                      <tr>
+                        <td colSpan={5} className="border border-slate-300 px-2 py-1.5 text-right text-slate-600">Total Paid</td>
+                        <td className="border border-slate-300 px-2 py-1.5 text-right text-emerald-600 font-bold">৳{Number(invoiceData.invoice.paid).toLocaleString()}</td>
+                      </tr>
+                      <tr>
+                        <td colSpan={5} className="border border-slate-300 px-2 py-1.5 text-right text-slate-600">Balance Due</td>
+                        <td className="border border-slate-300 px-2 py-1.5 text-right text-rose-600 font-bold">৳{Number(invoiceData.invoice.due).toLocaleString()}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+
+                  {invoiceData.payments.length > 0 && (
+                    <div className="mt-4">
+                      <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-1.5">Payment History</div>
+                      <div className="space-y-1 text-xs">
+                        {invoiceData.payments.map((pay: any) => (
+                          <div key={pay.id} className="flex items-center justify-between border-b border-dashed border-slate-200 py-1">
+                            <span className="text-slate-600">
+                              {new Date(pay.created_at).toLocaleDateString()} · {pay.type === 'sale_collection' ? 'Collection' : 'Payment'} via {pay.payment_method || 'Cash'}
+                              {pay.payment_reference ? ` (Ref: ${pay.payment_reference})` : ''} · by {pay.received_by_name || '—'}
+                            </span>
+                            <span className="font-bold">৳{Number(pay.amount).toLocaleString()}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
+            <div className="px-6 py-4 bg-slate-50 dark:bg-navy-950 flex items-center justify-end gap-2">
+              <button type="button" onClick={() => window.print()} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">
+                Print Invoice
+              </button>
+              <button type="button" onClick={() => setInvoiceView(null)} className="px-4 py-2 rounded-xl bg-white dark:bg-navy-800 border border-slate-300 dark:border-slate-700 text-xs font-bold">
+                Close
+              </button>
+            </div>
+
+            <style jsx global>{`
+              @media print {
+                @page { size: A4; margin: 10mm; }
+                body * { visibility: hidden !important; }
+                #invoice-print-area, #invoice-print-area * { visibility: visible !important; }
+                #invoice-print-area { position: absolute !important; top: 0; left: 0; width: 100%; background: #fff !important; color: #000 !important; }
+              }
+            `}</style>
+          </div>
+        </div>
+      )}
+
       {viewSaleChallanItem && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
           <div className="bg-white dark:bg-navy-900 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 max-w-3xl w-full shadow-2xl relative flex flex-col max-h-[95vh] sm:max-h-[92vh] my-auto overflow-hidden">
@@ -5443,7 +5640,11 @@ function PurchasesContent() {
                                                 </span>
                                               </td>
                                               <td className="py-2 px-3 font-mono font-bold text-slate-900 dark:text-white text-[11px] whitespace-nowrap">
-                                                {act.doc_no}
+                                                {(act.doc_no || '').startsWith('OHP-') || (act.doc_no || '').startsWith('OHS-') ? (
+                                                  <button type="button" onClick={() => openInvoice(act.doc_no.startsWith('OHP-') ? 'purchase' : 'sale', act.doc_no)} className="text-sky-600 dark:text-cyan-400 underline decoration-dotted underline-offset-2" title="Open the full invoice">{act.doc_no}</button>
+                                                ) : (
+                                                  act.doc_no
+                                                )}
                                               </td>
                                               <td className="py-2 px-3">
                                                 <div className="font-semibold text-slate-900 dark:text-white text-[11px]">
@@ -5663,7 +5864,11 @@ function PurchasesContent() {
                                       </span>
                                     </td>
                                     <td className="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-white text-[11px] whitespace-nowrap">
-                                      {act.doc_no}
+                                      {(act.doc_no || '').startsWith('OHP-') || (act.doc_no || '').startsWith('OHS-') ? (
+                                                  <button type="button" onClick={() => openInvoice(act.doc_no.startsWith('OHP-') ? 'purchase' : 'sale', act.doc_no)} className="text-sky-600 dark:text-cyan-400 underline decoration-dotted underline-offset-2" title="Open the full invoice">{act.doc_no}</button>
+                                                ) : (
+                                                  act.doc_no
+                                                )}
                                     </td>
                                     <td className="py-2.5 px-3">
                                       <div className="font-semibold text-slate-900 dark:text-white text-[11px]">
