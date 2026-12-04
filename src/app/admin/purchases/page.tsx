@@ -517,7 +517,7 @@ export default function PurchasesPage() {
              cannot draw their date/title/URL/page-number header-footer at
              all. The document carries its own padding as the page margin. */
           @page { size: A4 portrait; margin: 0; }
-          html, body { width: 100%; margin: 0 !important; padding: 0 !important; background: #ffffff !important; }
+          html, body { width: 100%; height: 100%; margin: 0 !important; padding: 0 !important; background: #ffffff !important; }
           body * { visibility: hidden !important; background: transparent !important; background-color: transparent !important; box-shadow: none !important; }
           /* Root cause of the phantom second page: visibility:hidden keeps
              the whole admin page in the layout, so its height paginated.
@@ -529,7 +529,7 @@ export default function PurchasesPage() {
           body div, body main, body section, body article { min-height: 0 !important; }
           header, aside, nav, footer { display: none !important; }
           #pp-print-area, #pp-print-area * { visibility: visible !important; }
-          #pp-print-area { position: absolute !important; left: 0; top: 0; width: 100%; min-height: 297mm; display: block !important; background: #ffffff !important; }
+          #pp-print-area { position: absolute !important; left: 0; top: 0; width: 100%; margin: 0 !important; box-shadow: none !important; min-height: 297mm; min-height: 100vh; display: block !important; background: #ffffff !important; }
           /* The print area is a full-page opaque white sheet (@page margin is
              0, so 297mm is exactly one A4 page — verified no second page).
              This is what guarantees the whole page is white: the app shell's
