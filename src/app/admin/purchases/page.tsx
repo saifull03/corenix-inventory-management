@@ -521,6 +521,13 @@ export default function PurchasesPage() {
             @bottom-center { content: counter(page) ' / ' counter(pages); font-family: Arial, sans-serif; font-size: 11px; color: #444444; }
           }
           html, body { width: 100%; height: 100%; margin: 0 !important; padding: 0 !important; background: #ffffff !important; }
+          /* Root cause of the gray page area: globals.css harmonization rule
+             html:not(.dark) body { background-color: var(--bg) !important }
+             (specificity 0,1,2) outranked the html,body white rule above
+             (0,0,2), so the body kept painting the light-gray theme
+             background (--bg = #F3F5F8) across the page in print. The rule
+             below ties that specificity and comes later, so white wins. */
+          html:not(.dark) body, html.dark body { background: #ffffff !important; background-color: #ffffff !important; }
           body * { visibility: hidden !important; background: transparent !important; background-color: transparent !important; box-shadow: none !important; }
           /* Root cause of the phantom second page: visibility:hidden keeps
              the whole admin page in the layout, so its height paginated.
@@ -529,10 +536,10 @@ export default function PurchasesPage() {
              whose height plus padding also spilled past one page). */
           #pp-page-root { padding: 0 !important; margin: 0 !important; }
           #pp-page-root > *:not(#pp-print-area) { display: none !important; }
-          body div, body main, body section, body article { min-height: 0 !important; }
+          body div:not(#pp-print-area), body main, body section, body article { min-height: 0 !important; }
           header, aside, nav, footer { display: none !important; }
           #pp-print-area, #pp-print-area * { visibility: visible !important; }
-          #pp-print-area { position: absolute !important; left: 0; top: 0; width: 100%; margin: 0 !important; box-shadow: none !important; min-height: 100vh; display: block !important; background: #ffffff !important; }
+          #pp-print-area { position: absolute !important; left: 0; top: 0; width: 100%; margin: 0 !important; box-shadow: none !important; min-height: 100vh !important; display: block !important; background: #ffffff !important; }
           /* The print area is a full-page opaque white sheet (min-height:
              100vh = the full page area inside the @page margins — verified
              no second page). This is what guarantees the whole page is

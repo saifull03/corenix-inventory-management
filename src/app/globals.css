@@ -1980,6 +1980,7 @@ html:not(.dark) .product-manager textarea::placeholder {
   html, body {
     background: #ffffff !important;
     color: #000000 !important;
+    background-color: #ffffff !important;
     font-size: 9pt !important;
     line-height: 1.25 !important;
     -webkit-print-color-adjust: exact !important;
@@ -1987,6 +1988,16 @@ html:not(.dark) .product-manager textarea::placeholder {
     margin: 0 !important;
     padding: 0 !important;
     height: auto !important;
+  }
+
+  /* The light-mode harmonization rule html:not(.dark) body
+     { background-color: var(--bg) !important } has higher specificity
+     than the html, body rule above and would otherwise keep the page
+     light gray (#F3F5F8) when printing. Same specificity here, later
+     in the stylesheet, so white wins in print. */
+  html:not(.dark) body {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
   }
 
   #quotation-printable {
