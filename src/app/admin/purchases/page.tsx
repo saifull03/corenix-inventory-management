@@ -513,11 +513,13 @@ export default function PurchasesPage() {
       <style jsx global>{`
         * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         @media print {
-          /* Top/side margins stay 0: with no margin box there, Chrome/Edge
-             cannot draw their date/title header-footer. The bottom margin
-             exists only to hold our own page counter ("1 / 1") in the
-             @bottom-center margin box — automatic on every page. */
-          @page { size: A4 portrait; margin: 0 0 12mm 0;
+          /* Uniform 12mm/10mm page margins: every page, including
+             continuation pages, gets the same top margin (nothing sits
+             flush against the top edge), and the bottom margin holds our
+             own page counter ("1 / 1") in the @bottom-center margin box.
+             The frame's own padding is now 0 — the @page margins do the
+             spacing on all pages. */
+          @page { size: A4 portrait; margin: 12mm 10mm;
             @bottom-center { content: counter(page) ' / ' counter(pages); font-family: Arial, sans-serif; font-size: 11px; color: #444444; }
           }
           html, body { width: 100%; height: 100%; margin: 0 !important; padding: 0 !important; background: #ffffff !important; }
@@ -555,6 +557,9 @@ export default function PurchasesPage() {
              and body background rules removed). */
           #pp-print-area table { border-collapse: collapse; }
           #pp-print-area tr { break-inside: avoid; page-break-inside: avoid; }
+          #pp-print-area thead { display: table-header-group; }
+          /* Totals + payment history + signatures travel as one unit. */
+          #pp-print-area .invoice-summary-block { break-inside: avoid; page-break-inside: avoid; }
         }
       `}</style>
     </div>
@@ -1147,7 +1152,7 @@ function PoSection({ pos, suppliers, branches, canManage, reload }: any) {
 // ---------------------------------------------------------------------------
 // Print documents (rendered into #pp-print-area, page level)
 // ---------------------------------------------------------------------------
-const printFrame: React.CSSProperties = { padding: '9mm 10mm', fontFamily: 'Arial, sans-serif', color: '#111', width: '100%', boxSizing: 'border-box' };
+const printFrame: React.CSSProperties = { padding: '0', fontFamily: 'Arial, sans-serif', color: '#111', width: '100%', boxSizing: 'border-box' };
 const printCell: React.CSSProperties = { border: '1px solid #666', padding: '4px 7px', fontSize: '12px' };
 const printHead: React.CSSProperties = { ...printCell, background: '#ffffff', fontWeight: 700, textAlign: 'left' };
 
@@ -1188,7 +1193,7 @@ function InvoicePrint({ doc, siteName }: any) {
           </tr>
         </tbody>
       </table>
-      <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '10px' }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead>
           <tr>
             <th style={printHead}>#</th>
@@ -1203,8 +1208,9 @@ function InvoicePrint({ doc, siteName }: any) {
             const serials = expandSerials(l.serial_number, Number(l.quantity || 1));
             const unit = Number(l.unit_cost != null ? l.unit_cost : l.unit_price || 0);
             const amount = Number(l.total_cost != null ? l.total_cost : l.total_amount || 0);
+            const glue = i >= lines.length - 3 ? { breakAfter: 'avoid' as const, pageBreakAfter: 'avoid' as const } : {};
             return (
-              <tr key={l.id}>
+              <tr key={l.id} style={glue}>
                 <td style={{ ...printCell, verticalAlign: 'top' }}>{i + 1}</td>
                 <td style={printCell}>
                   <div style={{ fontWeight: 600 }}>{l.product_name}{l.product_brand ? ` (${l.product_brand})` : ''}</div>
@@ -1218,29 +1224,35 @@ function InvoicePrint({ doc, siteName }: any) {
               </tr>
             );
           })}
-          <tr>
-            <td style={{ ...printCell, textAlign: 'right', fontWeight: 700 }} colSpan={4}>Total</td>
-            <td style={{ ...printCell, textAlign: 'right', fontWeight: 700 }}>{tk2(inv.total_amount)}</td>
-          </tr>
-          <tr>
-            <td style={{ ...printCell, textAlign: 'right' }} colSpan={4}>Paid</td>
-            <td style={{ ...printCell, textAlign: 'right' }}>{tk2(inv.paid_amount)}</td>
-          </tr>
-          <tr>
-            <td style={{ ...printCell, textAlign: 'right', fontWeight: 700 }} colSpan={4}>Due</td>
-            <td style={{ ...printCell, textAlign: 'right', fontWeight: 700 }}>{tk2(inv.due_amount)}</td>
-          </tr>
         </tbody>
       </table>
-      {payments.length > 0 && (
-        <div style={{ fontSize: '12px', marginBottom: '12px' }}>
-          <b>Payment History:</b>{' '}
-          {payments.map((p) => `${fmtStmtDate(p.created_at)} — ${p.type === 'sale_collection' ? 'Collected' : 'Paid'} ${tk2(p.amount)} (${p.payment_method || 'Cash'})`).join('  ·  ')}
+      <div className="invoice-summary-block" style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '-1px' }}>
+          <tbody>
+            <tr>
+              <td style={{ ...printCell, textAlign: 'right', fontWeight: 700 }}>Total</td>
+              <td style={{ ...printCell, textAlign: 'right', fontWeight: 700, width: '26mm' }}>{tk2(inv.total_amount)}</td>
+            </tr>
+            <tr>
+              <td style={{ ...printCell, textAlign: 'right' }}>Paid</td>
+              <td style={{ ...printCell, textAlign: 'right' }}>{tk2(inv.paid_amount)}</td>
+            </tr>
+            <tr>
+              <td style={{ ...printCell, textAlign: 'right', fontWeight: 700 }}>Due</td>
+              <td style={{ ...printCell, textAlign: 'right', fontWeight: 700 }}>{tk2(inv.due_amount)}</td>
+            </tr>
+          </tbody>
+        </table>
+        {payments.length > 0 && (
+          <div style={{ fontSize: '12px', marginTop: '10px', marginBottom: '12px' }}>
+            <b>Payment History:</b>{' '}
+            {payments.map((p) => `${fmtStmtDate(p.created_at)} — ${p.type === 'sale_collection' ? 'Collected' : 'Paid'} ${tk2(p.amount)} (${p.payment_method || 'Cash'})`).join('  ·  ')}
+          </div>
+        )}
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '46px', fontSize: '12px' }}>
+          <div style={{ borderTop: '1px solid #111', paddingTop: '4px', width: '180px', textAlign: 'center' }}>Received By</div>
+          <div style={{ borderTop: '1px solid #111', paddingTop: '4px', width: '180px', textAlign: 'center' }}>For {siteName}</div>
         </div>
-      )}
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '46px', fontSize: '12px' }}>
-        <div style={{ borderTop: '1px solid #111', paddingTop: '4px', width: '180px', textAlign: 'center' }}>Received By</div>
-        <div style={{ borderTop: '1px solid #111', paddingTop: '4px', width: '180px', textAlign: 'center' }}>For {siteName}</div>
       </div>
     </div>
   );
@@ -1283,7 +1295,7 @@ function LedgerPrint({ doc, siteName }: any) {
         </thead>
         <tbody>
           {(data.activities || []).map((a: any, i: number) => (
-            <tr key={i}>
+            <tr key={i} style={i >= (data.activities || []).length - 3 ? { breakAfter: 'avoid', pageBreakAfter: 'avoid' } : undefined}>
               <td style={printCell}>{a.type_display}</td>
               <td style={printCell}>{fmtStmtDate(a.date)}</td>
               <td style={printCell}>{a.doc_no}</td>
