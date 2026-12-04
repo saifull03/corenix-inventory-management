@@ -134,3 +134,35 @@ export function resolveUnitSerials(serialNumber: string, serialNumbers: string[]
   const base = serialNumbers[0] || serialNumber;
   return Array.from({ length: quantity }, (_, i) => serialNumbers[i] || `${base}-${i + 1}`);
 }
+
+// Expand a stored serial field back into the per-unit serial list: a stored
+// comma list, a range (GEN-X-001-010), or a single serial.
+export function expandSerialField(serialField: string | null | undefined, quantity: number): string[] {
+  const raw = String(serialField || '').trim();
+  if (!raw) return [];
+  if (raw.includes(',')) return raw.split(',').map((s) => s.trim()).filter(Boolean);
+  return resolveUnitSerials(raw, [], Math.max(1, quantity || 1));
+}
+
+// Register purchased units in the central serial registry (product_serials)
+// so they appear in the Inventory Serial Directory, POS serial pickers and
+// transfers — a partner purchase used to record serials only as text on the
+// invoice line, which left them invisible to the rest of the system.
+export async function registerPurchaseSerials(productId: number, branchId: number, serials: string[], status: string = 'available') {
+  for (const s of serials) {
+    if (!s) continue;
+    await query(
+      `INSERT INTO product_serials (product_id, branch_id, serial_number, status)
+       VALUES (?, ?, ?, ?) ON CONFLICT (serial_number) DO NOTHING`,
+      [productId, branchId, s, status]
+    );
+  }
+}
+
+// Remove still-available serials that a deleted purchase had registered.
+export async function unregisterPurchaseSerials(serials: string[]) {
+  for (const s of serials) {
+    if (!s) continue;
+    await query(`DELETE FROM product_serials WHERE serial_number = ? AND status = 'available'`, [s]);
+  }
+}

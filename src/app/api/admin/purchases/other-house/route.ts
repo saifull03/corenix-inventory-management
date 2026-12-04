@@ -4,6 +4,7 @@ import { logAudit } from '@/lib/audit';
 import { getCurrentUser, canManagePurchases, canPurchaseProducts } from '@/lib/auth';
 import {
   normName, deriveStatus, getInvoiceByNo, nextPurchaseInvoiceNo, applyInvoicePayment, resolveUnitSerials,
+  expandSerialField, registerPurchaseSerials, unregisterPurchaseSerials,
 } from '@/lib/partner-invoices';
 
 // Partner-house PURCHASES on the invoice-header model:
@@ -162,6 +163,14 @@ export async function POST(req: NextRequest) {
         } catch (invErr) {
           console.warn('Inventory sync error (non-fatal):', invErr);
         }
+        // Register every unit's serial in the central serial registry so it
+        // is findable in Inventory / POS (previously serials lived only as
+        // text on the invoice line and could not be found anywhere).
+        try {
+          await registerPurchaseSerials(it.productId, branchId, serials);
+        } catch (serErr) {
+          console.warn('Serial registration error (non-fatal):', serErr);
+        }
       }
     }
 
@@ -243,6 +252,7 @@ export async function DELETE(req: NextRequest) {
       if (line.status === 'in_stock' && line.product_id) {
         await query(`UPDATE inventory SET quantity = GREATEST(0, quantity - ?) WHERE product_id = ? AND branch_id = ?`, [line.quantity, line.product_id, line.branch_id]);
         await query(`DELETE FROM inventory_transactions WHERE reference_type = 'other_house_purchase' AND reference_id = ?`, [line.id]);
+        await unregisterPurchaseSerials(expandSerialField(line.serial_number, Number(line.quantity || 1)));
       }
     }
     await query(`DELETE FROM partner_house_payments WHERE invoice_id = ?`, [invoice.id]);
