@@ -515,7 +515,7 @@ export default function PurchasesPage() {
           @page { margin: 10mm; }
           html, body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
           body * { visibility: hidden !important; background: transparent !important; background-color: transparent !important; box-shadow: none !important; }
-          #pp-print-area { background: #ffffff !important; min-height: 100vh; }
+          #pp-print-area { background: #ffffff !important; }
           #pp-print-area, #pp-print-area * { visibility: visible !important; }
           #pp-print-area { position: absolute !important; left: 0; top: 0; width: 100%; display: block !important; }
           header, aside, nav, footer { display: none !important; }
