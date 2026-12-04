@@ -553,7 +553,6 @@ function InvoiceViewModal({ data, siteName, canManage, onClose, onPay, onDelete,
               <thead>
                 <tr className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                   <th className="px-3 py-2 font-semibold">Product</th>
-                  <th className="px-3 py-2 font-semibold">Serial</th>
                   <th className="px-3 py-2 font-semibold text-right">Qty</th>
                   <th className="px-3 py-2 font-semibold text-right">Unit</th>
                   <th className="px-3 py-2 font-semibold text-right">Amount</th>
@@ -577,7 +576,6 @@ function InvoiceViewModal({ data, siteName, canManage, onClose, onPay, onDelete,
                           </div>
                         )}
                       </td>
-                      <td className="px-3 py-2 text-slate-400 text-xs">{serials.length} serial{serials.length === 1 ? '' : 's'}</td>
                       <td className="px-3 py-2 text-right">{l.quantity}</td>
                       <td className="px-3 py-2 text-right">{tk(unit)}</td>
                       <td className="px-3 py-2 text-right font-semibold">{tk(amount)}</td>
@@ -1158,7 +1156,6 @@ function InvoicePrint({ doc, siteName }: any) {
           <tr>
             <th style={printHead}>#</th>
             <th style={printHead}>Product</th>
-            <th style={printHead}>Serial</th>
             <th style={{ ...printHead, textAlign: 'right' }}>Qty</th>
             <th style={{ ...printHead, textAlign: 'right' }}>Unit Price</th>
             <th style={{ ...printHead, textAlign: 'right' }}>Amount</th>
@@ -1178,7 +1175,6 @@ function InvoicePrint({ doc, siteName }: any) {
                     <div key={si} style={{ fontSize: '11px', color: '#333' }}>Serial {si + 1}: {s}</div>
                   ))}
                 </td>
-                <td style={{ ...printCell, verticalAlign: 'top' }}>{serials.length} serial{serials.length === 1 ? '' : 's'}</td>
                 <td style={{ ...printCell, textAlign: 'right', verticalAlign: 'top' }}>{l.quantity}</td>
                 <td style={{ ...printCell, textAlign: 'right', verticalAlign: 'top' }}>{tk2(unit)}</td>
                 <td style={{ ...printCell, textAlign: 'right', verticalAlign: 'top' }}>{tk2(amount)}</td>
@@ -1186,15 +1182,15 @@ function InvoicePrint({ doc, siteName }: any) {
             );
           })}
           <tr>
-            <td style={{ ...printCell, textAlign: 'right', fontWeight: 700 }} colSpan={5}>Total</td>
+            <td style={{ ...printCell, textAlign: 'right', fontWeight: 700 }} colSpan={4}>Total</td>
             <td style={{ ...printCell, textAlign: 'right', fontWeight: 700 }}>{tk2(inv.total_amount)}</td>
           </tr>
           <tr>
-            <td style={{ ...printCell, textAlign: 'right' }} colSpan={5}>Paid</td>
+            <td style={{ ...printCell, textAlign: 'right' }} colSpan={4}>Paid</td>
             <td style={{ ...printCell, textAlign: 'right' }}>{tk2(inv.paid_amount)}</td>
           </tr>
           <tr>
-            <td style={{ ...printCell, textAlign: 'right', fontWeight: 700 }} colSpan={5}>Due</td>
+            <td style={{ ...printCell, textAlign: 'right', fontWeight: 700 }} colSpan={4}>Due</td>
             <td style={{ ...printCell, textAlign: 'right', fontWeight: 700 }}>{tk2(inv.due_amount)}</td>
           </tr>
         </tbody>
