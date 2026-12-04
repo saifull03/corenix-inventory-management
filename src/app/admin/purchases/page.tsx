@@ -4152,7 +4152,7 @@ function PurchasesContent() {
       {invoiceView && (
         <div className="fixed inset-0 z-[95] flex items-start justify-center p-4 bg-slate-950/60 backdrop-blur-sm overflow-y-auto">
           <div className="bg-white dark:bg-navy-900 w-full max-w-3xl rounded-3xl shadow-2xl overflow-hidden my-8">
-            <div id="invoice-print-area" className="p-6 sm:p-8">
+            <div className="p-6 sm:p-8">
               <div className="text-center border-b-2 border-slate-800 pb-4">
                 <div className="text-2xl font-black tracking-wide text-slate-900">{siteName}</div>
                 <div className="text-xs text-slate-600 mt-0.5">
@@ -4274,16 +4274,140 @@ function PurchasesContent() {
               </button>
             </div>
 
-            <style jsx global>{`
-              @media print {
-                @page { size: A4; margin: 10mm; }
-                body * { visibility: hidden !important; }
-                #invoice-print-area, #invoice-print-area * { visibility: visible !important; }
-                #invoice-print-area { position: absolute !important; top: 0; left: 0; width: 100%; background: #fff !important; color: #000 !important; }
-              }
-            `}</style>
+
           </div>
         </div>
+      )}
+
+      {/* Print-only copy of the invoice. It lives OUTSIDE the fixed modal
+          overlay on purpose: Chrome prints nothing for content inside a
+          fixed, backdrop-blurred, overflow-scrolling overlay. This copy is
+          display:none on screen and the only thing visible on paper. */}
+      {invoiceView && invoiceData && (
+        <>
+          <div className="hidden print:block">
+            <div id="invoice-print-area" className="p-6 sm:p-8">
+              <div className="text-center border-b-2 border-slate-800 pb-4">
+                <div className="text-2xl font-black tracking-wide text-slate-900">{siteName}</div>
+                <div className="text-xs text-slate-600 mt-0.5">
+                  {invoiceView.type === 'purchase' ? 'Purchase Invoice — Procured from Partner House' : 'Sales Invoice — Sold to Partner House'}
+                </div>
+                <div className="font-mono font-bold text-sm mt-1.5">{invoiceView.no}</div>
+              </div>
+
+              {invoiceLoading ? (
+                <div className="py-12 text-center text-sm text-slate-500">Loading invoice…</div>
+              ) : !invoiceData ? (
+                <div className="py-12 text-center text-sm text-rose-500 font-semibold">Invoice could not be loaded.</div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-4 text-xs">
+                    <div>
+                      <div className="text-slate-400 font-bold uppercase tracking-wide text-[10px]">Partner House</div>
+                      <div className="font-bold text-slate-900 text-sm mt-0.5">{invoiceData.invoice.house_name}</div>
+                      {invoiceData.invoice.house_contact && <div className="text-slate-500">Attn: {invoiceData.invoice.house_contact}</div>}
+                      {invoiceData.invoice.house_phone && <div className="text-slate-500">{invoiceData.invoice.house_phone}</div>}
+                    </div>
+                    <div>
+                      <div className="text-slate-400 font-bold uppercase tracking-wide text-[10px]">Address</div>
+                      <div className="text-slate-700 mt-0.5">{invoiceData.invoice.house_address || '—'}</div>
+                    </div>
+                    <div>
+                      <div className="text-slate-400 font-bold uppercase tracking-wide text-[10px]">Date</div>
+                      <div className="font-semibold text-slate-800 mt-0.5">{new Date(invoiceData.invoice.date).toLocaleString()}</div>
+                    </div>
+                    <div>
+                      <div className="text-slate-400 font-bold uppercase tracking-wide text-[10px]">Payment Status</div>
+                      <div className="font-bold mt-0.5">
+                        {invoiceData.invoice.payment_status === 'paid' ? (
+                          <span className="text-emerald-600">PAID IN FULL</span>
+                        ) : invoiceData.invoice.payment_status === 'partially_paid' ? (
+                          <span className="text-amber-600">PARTIALLY PAID</span>
+                        ) : (
+                          <span className="text-rose-600">ON LEND / DUE</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <table className="w-full text-xs border border-slate-300">
+                    <thead>
+                      <tr className="bg-slate-100 text-slate-700">
+                        <th className="border border-slate-300 px-2 py-1.5 text-left w-8">#</th>
+                        <th className="border border-slate-300 px-2 py-1.5 text-left">Product</th>
+                        <th className="border border-slate-300 px-2 py-1.5 text-left">Serial</th>
+                        <th className="border border-slate-300 px-2 py-1.5 text-right w-12">Qty</th>
+                        <th className="border border-slate-300 px-2 py-1.5 text-right">Unit Price</th>
+                        <th className="border border-slate-300 px-2 py-1.5 text-right">Line Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {invoiceData.lines.map((l: any, i: number) => {
+                        const unit = invoiceView.type === 'purchase' ? Number(l.unit_cost || 0) : Number(l.unit_price || 0);
+                        const lineTotal = invoiceView.type === 'purchase' ? Number(l.total_cost || 0) : Number(l.total_amount || 0);
+                        return (
+                          <tr key={l.id}>
+                            <td className="border border-slate-300 px-2 py-1.5">{i + 1}</td>
+                            <td className="border border-slate-300 px-2 py-1.5">
+                              <div className="font-semibold text-slate-900">{l.product_name}</div>
+                              <div className="text-[10px] text-slate-500">
+                                {[l.product_brand, l.product_category, l.product_model].filter(Boolean).join(' · ')}
+                                {l.warranty_period ? ` · Warranty: ${l.warranty_period}` : ''}
+                              </div>
+                            </td>
+                            <td className="border border-slate-300 px-2 py-1.5 font-mono">{l.serial_number}</td>
+                            <td className="border border-slate-300 px-2 py-1.5 text-right">{l.quantity}</td>
+                            <td className="border border-slate-300 px-2 py-1.5 text-right">৳{unit.toLocaleString()}</td>
+                            <td className="border border-slate-300 px-2 py-1.5 text-right font-bold">৳{lineTotal.toLocaleString()}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr className="bg-slate-50 font-bold">
+                        <td colSpan={5} className="border border-slate-300 px-2 py-1.5 text-right">Invoice Total</td>
+                        <td className="border border-slate-300 px-2 py-1.5 text-right">৳{Number(invoiceData.invoice.total).toLocaleString()}</td>
+                      </tr>
+                      <tr>
+                        <td colSpan={5} className="border border-slate-300 px-2 py-1.5 text-right text-slate-600">Total Paid</td>
+                        <td className="border border-slate-300 px-2 py-1.5 text-right text-emerald-600 font-bold">৳{Number(invoiceData.invoice.paid).toLocaleString()}</td>
+                      </tr>
+                      <tr>
+                        <td colSpan={5} className="border border-slate-300 px-2 py-1.5 text-right text-slate-600">Balance Due</td>
+                        <td className="border border-slate-300 px-2 py-1.5 text-right text-rose-600 font-bold">৳{Number(invoiceData.invoice.due).toLocaleString()}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+
+                  {invoiceData.payments.length > 0 && (
+                    <div className="mt-4">
+                      <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-1.5">Payment History</div>
+                      <div className="space-y-1 text-xs">
+                        {invoiceData.payments.map((pay: any) => (
+                          <div key={pay.id} className="flex items-center justify-between border-b border-dashed border-slate-200 py-1">
+                            <span className="text-slate-600">
+                              {new Date(pay.created_at).toLocaleDateString()} · {pay.type === 'sale_collection' ? 'Collection' : 'Payment'} via {pay.payment_method || 'Cash'}
+                              {pay.payment_reference ? ` (Ref: ${pay.payment_reference})` : ''} · by {pay.received_by_name || '—'}
+                            </span>
+                            <span className="font-bold">৳{Number(pay.amount).toLocaleString()}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+          <style jsx global>{`
+            @media print {
+              @page { size: A4; margin: 10mm; }
+              body * { visibility: hidden !important; }
+              #invoice-print-area, #invoice-print-area * { visibility: visible !important; }
+              #invoice-print-area { position: absolute !important; top: 0; left: 0; width: 100%; background: #fff !important; color: #000 !important; }
+            }
+          `}</style>
+        </>
       )}
 
       {viewSaleChallanItem && (
