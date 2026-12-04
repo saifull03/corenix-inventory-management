@@ -432,7 +432,7 @@ export async function PATCH(req: NextRequest) {
              payment_reference = COALESCE(?, payment_reference),
              paid_at = ?,
              received_by_name = ?,
-             payment_notes = CONCAT(COALESCE(payment_notes, ''), '\n[Payment: ৳', ?, ' via ', ?, ' at ', NOW(), ' - ', ?, ']'),
+             payment_notes = CONCAT(COALESCE(payment_notes, ''), '\n[Payment: ৳', ?::text, ' via ', ?::text, ' at ', NOW(), ' - ', ?::text, ']'),
              updated_at = NOW()
          WHERE id = ?`,
         [

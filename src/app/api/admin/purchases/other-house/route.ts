@@ -369,7 +369,7 @@ export async function PATCH(req: NextRequest) {
              payment_reference = ?,
              paid_at = ?,
              paid_by_name = ?,
-             payment_notes = CONCAT(COALESCE(CONCAT(payment_notes, '\n---\n'), ''), ?)
+             payment_notes = CONCAT(COALESCE(CONCAT(payment_notes, '\n---\n'), ''), ?::text)
          WHERE id = ?`,
         [
           newPaidTotal,
