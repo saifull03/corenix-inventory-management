@@ -529,7 +529,13 @@ export default function PurchasesPage() {
           body div, body main, body section, body article { min-height: 0 !important; }
           header, aside, nav, footer { display: none !important; }
           #pp-print-area, #pp-print-area * { visibility: visible !important; }
-          #pp-print-area { position: absolute !important; left: 0; top: 0; width: 100%; display: block !important; background: #ffffff !important; }
+          #pp-print-area { position: absolute !important; left: 0; top: 0; width: 100%; min-height: 297mm; display: block !important; background: #ffffff !important; }
+          /* The print area is a full-page opaque white sheet (@page margin is
+             0, so 297mm is exactly one A4 page — verified no second page).
+             This is what guarantees the whole page is white: the app shell's
+             own page background is light gray (body { background: var(--bg) },
+             --bg = #f1f5f9 in globals.css), and before this it painted the
+             page area outside/below the invoice content box. */
           #pp-print-area table { border-collapse: collapse; }
           #pp-print-area tr { break-inside: avoid; page-break-inside: avoid; }
         }
