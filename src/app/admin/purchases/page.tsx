@@ -213,7 +213,7 @@ export default function PurchasesPage() {
   }
 
   return (
-    <div className="p-4 md:p-6 space-y-5">
+    <div id="pp-page-root" className="p-4 md:p-6 space-y-5">
       {/* Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white rounded-xl border border-slate-200 p-4">
@@ -511,14 +511,27 @@ export default function PurchasesPage() {
         </div>
       )}
       <style jsx global>{`
+        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         @media print {
-          @page { margin: 10mm; }
-          html, body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
+          /* margin: 0 is deliberate: with no @page margin box, Chrome/Edge
+             cannot draw their date/title/URL/page-number header-footer at
+             all. The document carries its own padding as the page margin. */
+          @page { size: A4 portrait; margin: 0; }
+          html, body { width: 100%; margin: 0 !important; padding: 0 !important; background: #ffffff !important; }
           body * { visibility: hidden !important; background: transparent !important; background-color: transparent !important; box-shadow: none !important; }
-          #pp-print-area { background: #ffffff !important; }
-          #pp-print-area, #pp-print-area * { visibility: visible !important; }
-          #pp-print-area { position: absolute !important; left: 0; top: 0; width: 100%; display: block !important; }
+          /* Root cause of the phantom second page: visibility:hidden keeps
+             the whole admin page in the layout, so its height paginated.
+             Remove the page's screen blocks from layout entirely and
+             collapse ancestor min-heights (the admin shell is min-h-screen,
+             whose height plus padding also spilled past one page). */
+          #pp-page-root { padding: 0 !important; margin: 0 !important; }
+          #pp-page-root > *:not(#pp-print-area) { display: none !important; }
+          body div, body main, body section, body article { min-height: 0 !important; }
           header, aside, nav, footer { display: none !important; }
+          #pp-print-area, #pp-print-area * { visibility: visible !important; }
+          #pp-print-area { position: absolute !important; left: 0; top: 0; width: 100%; display: block !important; background: #ffffff !important; }
+          #pp-print-area table { border-collapse: collapse; }
+          #pp-print-area tr { break-inside: avoid; page-break-inside: avoid; }
         }
       `}</style>
     </div>
@@ -1111,7 +1124,7 @@ function PoSection({ pos, suppliers, branches, canManage, reload }: any) {
 // ---------------------------------------------------------------------------
 // Print documents (rendered into #pp-print-area, page level)
 // ---------------------------------------------------------------------------
-const printFrame: React.CSSProperties = { padding: '6px 2px', fontFamily: 'Arial, sans-serif', color: '#111', width: '100%' };
+const printFrame: React.CSSProperties = { padding: '9mm 10mm', fontFamily: 'Arial, sans-serif', color: '#111', width: '100%', boxSizing: 'border-box' };
 const printCell: React.CSSProperties = { border: '1px solid #666', padding: '4px 7px', fontSize: '12px' };
 const printHead: React.CSSProperties = { ...printCell, background: '#ffffff', fontWeight: 700, textAlign: 'left' };
 
