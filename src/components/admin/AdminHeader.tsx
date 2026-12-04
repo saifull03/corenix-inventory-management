@@ -48,7 +48,7 @@ export default function AdminHeader() {
   };
 
   return (
-    <header className="h-16 bg-white/95 dark:bg-navy-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 flex items-center justify-between sticky top-0 z-30 transition-colors">
+    <header className="h-16 bg-white/95 dark:bg-navy-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 flex items-center justify-between sticky top-0 z-30 transition-colors print:hidden">
       {/* Left: 3-Bar Hamburger Menu Toggle & Branch Context */}
       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
         {/* 3-Bar Menu Toggle: Always visible on mobile; on desktop, hidden when sidebar is open, visible when sidebar is collapsed */}

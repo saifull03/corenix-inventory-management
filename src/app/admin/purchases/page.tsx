@@ -126,9 +126,20 @@ function PurchasesContent() {
     : (ledgerData?.groupedByDay || []).flatMap((g: any) => g.activities || []);
   const ledgerTotalDebit = ledgerPrintRows.reduce((sum: number, a: any) => sum + Number(a.debit || 0), 0);
   const ledgerTotalCredit = ledgerPrintRows.reduce((sum: number, a: any) => sum + Number(a.credit || 0), 0);
-  const ledgerClosingBalance = ledgerPrintRows.length > 0
-    ? Number(ledgerPrintRows[ledgerPrintRows.length - 1].running_balance || 0)
-    : Number(ledgerData?.summary?.netBalance ?? 0);
+  // Statement balance runs off the printed Debit/Credit columns themselves
+  // (opening + debit - credit per row), so the statement always foots —
+  // the API's due-based running figure does not match the gross columns.
+  const ledgerRowBalances: number[] = [];
+  {
+    let bal = Number(ledgerData?.openingBalance || 0);
+    for (const a of ledgerPrintRows) {
+      bal += Number(a.debit || 0) - Number(a.credit || 0);
+      ledgerRowBalances.push(bal);
+    }
+  }
+  const ledgerClosingBalance = ledgerRowBalances.length > 0
+    ? ledgerRowBalances[ledgerRowBalances.length - 1]
+    : Number(ledgerData?.openingBalance || 0);
   const fmtStmtDate = (d?: string) => {
     if (!d) return '';
     const dt = new Date(d.includes('T') ? d : d + 'T00:00:00');
@@ -4735,6 +4746,15 @@ function PurchasesContent() {
                   -webkit-print-color-adjust: exact !important;
                   print-color-adjust: exact !important;
                 }
+                /* Print isolation: nothing outside the report may render —
+                   visibility defeats sticky/fixed chrome that display rules miss */
+                body * {
+                  visibility: hidden !important;
+                }
+                #ledger-official-print-report,
+                #ledger-official-print-report * {
+                  visibility: visible !important;
+                }
                 /* Hide screen-only interactive modal elements */
                 .print\\:hidden,
                 .fixed.inset-0.bg-black\\/60,
@@ -4886,7 +4906,7 @@ function PurchasesContent() {
                         No transactions recorded for the selected house and date period.
                       </td>
                     </tr>
-                  ) : ledgerPrintRows.map((act: any) => {
+                  ) : ledgerPrintRows.map((act: any, idx: number) => {
                     const typeLabel = act.type_display || act.type_code
                       || ({ sale_delivery: 'SALE', sale_collection: 'COLLECTION', purchase_inward: 'PURCHASE', purchase_payment: 'PAYMENT' } as any)[act.activity_type]
                       || '';
@@ -4909,7 +4929,7 @@ function PurchasesContent() {
                         <td className="text-right font-mono">{Number(act.debit || 0) > 0 ? Number(act.debit).toLocaleString() : '0'}</td>
                         <td className="text-right font-mono">{Number(act.credit || 0) > 0 ? Number(act.credit).toLocaleString() : '0'}</td>
                         <td className="text-right font-mono font-bold whitespace-nowrap">
-                          {Math.abs(Number(act.running_balance || 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {Number(act.running_balance || 0) > 0 ? 'Dr.' : Number(act.running_balance || 0) < 0 ? 'Cr.' : ''}
+                          {Math.abs(ledgerRowBalances[idx] || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {(ledgerRowBalances[idx] || 0) > 0 ? 'Dr.' : (ledgerRowBalances[idx] || 0) < 0 ? 'Cr.' : ''}
                         </td>
                       </tr>
                     );
